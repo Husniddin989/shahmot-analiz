@@ -22,17 +22,12 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#10150a
 button.primary:hover:not(:disabled){background:#8ec555;border-color:#8ec555}
 button:disabled{opacity:.45;cursor:default}
 #gameSel{max-width:100%;min-width:200px;flex:1 1 260px}
-main{display:grid;grid-template-columns:auto minmax(340px,1.15fr) minmax(270px,.85fr);gap:16px;padding:16px;max-width:1460px;margin:0 auto;align-items:start}
+main{display:grid;grid-template-columns:auto minmax(380px,1fr);gap:18px;padding:16px;max-width:1280px;margin:0 auto;align-items:start}
 .board-col{position:sticky;top:12px}
-@media(max-width:1180px){
-  main{grid-template-columns:auto minmax(320px,1fr)}
-  .board-col{grid-column:1;grid-row:1 / span 2}
-  .analysis-col{grid-column:2;grid-row:1}
-  .sidebar-col{grid-column:2;grid-row:2}
-}
-@media(max-width:860px){
+.side-col{min-width:0}
+@media(max-width:980px){
   main{grid-template-columns:1fr}
-  .board-col,.analysis-col,.sidebar-col{grid-column:auto;grid-row:auto;position:static}
+  .board-col{position:static}
 }
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
 .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
@@ -88,8 +83,10 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .leg-item{display:inline-flex;align-items:center;gap:5px}
 .leg-sw{width:16px;height:4px;border-radius:2px;display:inline-block}
 .leg-sw.best{background:var(--best)}.leg-sw.bad{background:var(--blun)}.leg-sw.threat{border-top:3px dashed var(--threat);height:0;background:transparent}.leg-sw.next{border-top:3px dashed #60a5fa;height:0;background:transparent}
-.controls{display:flex;gap:6px;margin:8px 0 0 30px;flex-wrap:wrap}
-.controls button{min-width:44px}
+.controls{display:flex;gap:6px;margin:8px 0 0 30px;flex-wrap:wrap;align-items:center}
+.controls button{min-width:42px}
+.controls button.err-nav{font-size:13px;padding:7px 10px;border-color:rgba(232,137,43,.45);color:#ffd29d}
+.controls button.err-nav:hover:not(:disabled){background:rgba(232,137,43,.16);border-color:var(--mist)}
 #moveInfo{margin:0 0 12px;min-height:140px;width:100%}
 #moveInfo .big{font-size:17px;font-weight:700;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 #moveInfo .eval-row{margin-top:4px;font-size:13px;color:var(--muted)}
@@ -125,13 +122,20 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .sumgrid .h{color:var(--muted);font-size:12px}
 .cnt span{display:inline-block;min-width:22px;text-align:center;border-radius:4px;margin-right:3px;font-size:12px;font-weight:700;color:#111;padding:1px 4px}
 #graph{width:100%;height:110px;background:#1c1b19;border-radius:6px;cursor:pointer;display:block}
-#moves{max-height:360px;overflow:auto;display:grid;grid-template-columns:34px 1fr 1fr;gap:2px}
+.moves-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.moves-head h2{margin:0}
+.flt-group{display:flex;gap:4px}
+.flt-btn{font-size:12px;padding:3px 9px;border-radius:12px;background:#1e1c19;border-color:var(--line);color:var(--muted)}
+.flt-btn.active{background:var(--accent);border-color:var(--accent);color:#10150a;font-weight:700}
+#moves{max-height:290px;overflow:auto;display:grid;grid-template-columns:34px 1fr 1fr;gap:2px}
+#moves.err-only{display:flex;flex-direction:column;gap:4px}
 #moves .n{color:var(--muted);text-align:right;padding:5px 6px 0 0;font-size:13px}
-#moves button{text-align:left;padding:5px 7px;border-radius:4px;background:transparent;border-color:transparent;display:flex;justify-content:space-between;font-size:13.5px}
+#moves button{text-align:left;padding:5px 8px;border-radius:4px;background:transparent;border-color:transparent;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;width:100%}
+#moves.err-only button{background:#1e1c19;border:1px solid #35322e;padding:6px 10px}
 #moves button.cur{background:#3d3a36;border-color:#5a5651}
 #moves button.c-inacc i{color:var(--inacc)}#moves button.c-mist i{color:var(--mist)}#moves button.c-blun i{color:var(--blun)}
 #moves button i{font-style:normal;font-weight:700}
-#msg{padding:10px 16px;max-width:1460px;margin:0 auto}
+#msg{padding:10px 16px;max-width:1280px;margin:0 auto}
 #msg.err{color:#ff8a80}
 </style>
 </head>
@@ -175,25 +179,32 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
       <button id="bNext" title="Oldinga (→)">▶</button>
       <button id="bLast" title="Oxiriga (End)">⏭</button>
       <button id="bFlip" title="Taxtani aylantirish (F)">⇅</button>
+      <button id="bPrevErr" class="err-nav" title="Oldingi xatoga o'tish">⚠️ Oldingi xato</button>
+      <button id="bNextErr" class="err-nav" title="Keyingi xatoga o'tish">Keyingi xato ⚠️</button>
     </div>
   </section>
 
-  <section class="analysis-col">
-    <div class="panel">
-      <h2>Holat</h2>
-      <div id="status" class="muted">Hali analiz boshlanmadi</div>
+  <section class="side-col">
+    <div class="panel" style="padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0">Holat</h2>
+        <div id="status" class="muted" style="font-size:13px">Hali analiz boshlanmadi</div>
+      </div>
       <div id="progress"><div id="bar"></div></div>
     </div>
     <div class="panel" id="moveInfo"></div>
-  </section>
-
-  <section class="sidebar-col">
     <div class="panel">
       <h2>Baho grafigi</h2>
       <svg id="graph" viewBox="0 0 600 100" preserveAspectRatio="none"></svg>
     </div>
     <div class="panel">
-      <h2>Yurishlar</h2>
+      <div class="moves-head">
+        <h2>Yurishlar</h2>
+        <div class="flt-group">
+          <button id="fltAll" class="flt-btn active">Barchasi</button>
+          <button id="fltErr" class="flt-btn">⚠️ Faqat xatolar</button>
+        </div>
+      </div>
       <div id="moves"></div>
     </div>
     <div class="panel">
@@ -2032,7 +2043,8 @@ const S = {
   run:0, busy:Promise.resolve(), engine:null,
   // variant / namoyish rejimi: {base, returnIdx, mode, title, fens, moves, evals, cursor}
   v:null, sel:null, vrun:0, vbusy:Promise.resolve(), engine2:null,
-  pendingPromo:null, drag:null, warnMsg:"", warnTimer:null
+  pendingPromo:null, drag:null, warnMsg:"", warnTimer:null,
+  demoTimer:null, onlyErrors:false
 };
 
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -2538,7 +2550,7 @@ function renderBoard(){
     if(S.sel === name) cls += " sel";
     if(isCheckedKing) cls += " chk";
     if(legal[name]) cls += " " + legal[name] + " can-move";
-    else if(S.fens.length && p && (isWhitePiece ? "w" : "b") === turn) cls += " can-grab";
+    else if(S.fens.length && p && ((isWhitePiece ? "w" : "b") === turn || (!S.v && S.idx > 0))) cls += " can-grab";
     let inner = "";
     if(f === 0) inner += `<i class="r">${8-rr}</i>`;
     if(r === 7) inner += `<i class="f">${"abcdefgh"[ff]}</i>`;
@@ -2594,6 +2606,9 @@ function showTurnWarn(msg){
 
 function renderControls(){
   const has = S.fens.length > 0;
+  const curMoveIdx = (S.v ? (S.v.returnIdx ?? S.v.base) : S.idx) - 1;
+  const hasPrevErr = S.info.some((inf, idx) => idx < curMoveIdx && inf && inf.loss >= 8);
+  const hasNextErr = S.info.some((inf, idx) => idx > curMoveIdx && inf && inf.loss >= 8);
   if(S.v){
     $("bFirst").disabled = !has;
     $("bPrev").disabled = !has;
@@ -2605,6 +2620,8 @@ function renderControls(){
     $("bNext").disabled = !has || S.idx >= S.fens.length - 1;
     $("bLast").disabled = !has || S.idx >= S.fens.length - 1;
   }
+  $("bPrevErr").disabled = !has || !hasPrevErr;
+  $("bNextErr").disabled = !has || !hasNextErr;
 }
 
 function renderEvalBar(){
@@ -2749,29 +2766,68 @@ function varInfoHtml(){
     h += `<div class="exp-card best"><h3>💡 Engine davomi</h3>${stepsToPills(curFen(), e.pv, 6)}</div>`;
   }
 
+  const isDemo = v.mode === "best" || v.mode === "threat";
+  let autoBtn = "";
+  if(isDemo){
+    if(S.demoTimer) autoBtn = `<button data-act="toggleplay">⏸ Pauza</button>`;
+    else if(k < v.moves.length) autoBtn = `<button data-act="toggleplay">▶ Avto-ko'rsatish</button>`;
+    else autoBtn = `<button data-act="replay">↺ Qayta ko'rsatish</button>`;
+  }
+
   h += `<div class="btns">` +
        `<button data-act="vprev">◀ Oldingi qadam</button>` +
        `<button data-act="vnext"${k >= v.moves.length ? " disabled" : ""}>Keyingi qadam ▶</button>` +
+       autoBtn +
        (e && e.best && k === v.moves.length ? `<button data-act="engine">🤖 Engine yurishini qo'yish</button>` : "") +
        `<button data-act="exit" class="primary">↩ Asosiy o'yinga qaytish</button></div>`;
   return h + NOTE;
 }
 
-function renderMoves(){
+function renderMoves(autoScroll){
   const box = $("moves");
-  let html = "";
-  S.moves.forEach((m, i) => {
-    if(i % 2 === 0) html += `<div class="n">${i/2+1}.</div>`;
-    const inf = S.info[i];
-    const c = inf ? CLS[inf.cls] : null;
-    const sym = c && (c.css === "inacc" || c.css === "mist" || c.css === "blun" || c.css === "best") ? c.sym : "";
-    html += `<button data-i="${i+1}" class="${S.idx === i+1 && !S.v ? "cur " : ""}${c ? "c-" + c.css : ""}">` +
-            `<span>${esc(uzSanCompact(m.san))}</span><i>${sym}</i></button>`;
-  });
-  if(S.moves.length % 2 === 1) html += "<div></div>";
-  box.innerHTML = html;
-  const cur = box.querySelector("button.cur");
-  if(cur) cur.scrollIntoView({block:"nearest"});
+  const errCount = S.info.filter(inf => inf && inf.loss >= 8).length;
+  $("fltAll").className = S.onlyErrors ? "flt-btn" : "flt-btn active";
+  $("fltErr").className = S.onlyErrors ? "flt-btn active" : "flt-btn";
+  $("fltErr").textContent = errCount ? `⚠️ Faqat xatolar (${errCount})` : `⚠️ Faqat xatolar`;
+
+  if(S.onlyErrors){
+    box.className = "err-only";
+    let html = "";
+    S.moves.forEach((m, i) => {
+      const inf = S.info[i];
+      if(!inf || inf.loss < 8) return;
+      const c = CLS[inf.cls];
+      const num = Math.floor(i/2) + 1;
+      const pre = m.color === "w" ? `${num}. ` : `${num}... `;
+      const side = m.color === "w" ? "Oq" : "Qora";
+      const evAfter = S.evals[i+1] ? fmtEval(S.evals[i+1]) : "";
+      html += `<button data-i="${i+1}" class="${S.idx === i+1 && !S.v ? "cur " : ""}c-${c.css}">` +
+              `<span><b>${esc(pre + uzSanCompact(m.san))}</b> <small class="muted">(${side}${evAfter ? " · " + evAfter : ""})</small></span>` +
+              `<i>${c.label} ${c.sym}</i></button>`;
+    });
+    if(!html){
+      const anyEval = S.info.some(Boolean);
+      html = `<div class="muted" style="font-size:13px;padding:6px 2px">${anyEval ? "Xato yurish topilmadi." : "Analiz natijasi kutilmoqda…"}</div>`;
+    }
+    box.innerHTML = html;
+  } else {
+    box.className = "";
+    let html = "";
+    S.moves.forEach((m, i) => {
+      if(i % 2 === 0) html += `<div class="n">${i/2+1}.</div>`;
+      const inf = S.info[i];
+      const c = inf ? CLS[inf.cls] : null;
+      const sym = c && (c.css === "inacc" || c.css === "mist" || c.css === "blun" || c.css === "best") ? c.sym : "";
+      html += `<button data-i="${i+1}" class="${S.idx === i+1 && !S.v ? "cur " : ""}${c ? "c-" + c.css : ""}">` +
+              `<span>${esc(uzSanCompact(m.san))}</span><i>${sym}</i></button>`;
+    });
+    if(S.moves.length % 2 === 1) html += "<div></div>";
+    box.innerHTML = html;
+  }
+  if(autoScroll){
+    const cur = box.querySelector("button.cur");
+    if(cur) cur.scrollIntoView({block:"nearest"});
+  }
 }
 
 function renderGraph(){
@@ -2791,21 +2847,64 @@ function renderGraph(){
   svg.innerHTML = h;
 }
 
-function renderAll(){
+function renderAll(autoScroll){
   renderBoard(); renderEvalBar(); playerNames(); renderSummary();
-  renderMoveInfo(); renderMoves(); renderGraph();
+  renderMoveInfo(); renderMoves(autoScroll !== false); renderGraph();
 }
 function goto(i){
   if(!S.fens.length) return;
+  stopAutoDemo();
   closePromoModal();
   exitVar(true);
   S.warnMsg = "";
   S.idx = Math.max(0, Math.min(S.fens.length - 1, i));
-  renderBoard(); renderEvalBar(); renderMoveInfo(); renderMoves(); renderGraph();
+  renderBoard(); renderEvalBar(); renderMoveInfo(); renderMoves(true); renderGraph();
+}
+function gotoNextMistake(dir){
+  if(!S.fens.length) return;
+  const curMoveIdx = (S.v ? (S.v.returnIdx ?? S.v.base) : S.idx) - 1;
+  if(dir < 0){
+    for(let k = curMoveIdx - 1; k >= 0; k--){
+      if(S.info[k] && S.info[k].loss >= 8){ goto(k + 1); return; }
+    }
+  } else {
+    for(let k = Math.max(0, curMoveIdx + 1); k < S.moves.length; k++){
+      if(S.info[k] && S.info[k].loss >= 8){ goto(k + 1); return; }
+    }
+  }
 }
 
 /* ---------- Variant va Namoyish rejimi ---------- */
+function stopAutoDemo(){
+  if(S.demoTimer){ clearInterval(S.demoTimer); S.demoTimer = null; }
+}
+function startAutoDemo(){
+  stopAutoDemo();
+  if(!S.v || S.v.cursor >= S.v.moves.length) return;
+  S.demoTimer = setInterval(() => {
+    if(!S.v || S.v.cursor >= S.v.moves.length){
+      stopAutoDemo();
+      renderMoveInfo();
+      return;
+    }
+    stepVar(1, true);
+    if(!S.v || S.v.cursor >= S.v.moves.length){
+      stopAutoDemo();
+      renderMoveInfo();
+    }
+  }, 1100);
+}
+function toggleAutoDemo(){
+  if(S.demoTimer){
+    stopAutoDemo();
+    renderMoveInfo();
+  } else if(S.v && S.v.cursor < S.v.moves.length){
+    startAutoDemo();
+    renderMoveInfo();
+  }
+}
 function exitVar(silent){
+  stopAutoDemo();
   const v = S.v, had = !!v;
   closePromoModal();
   S.v = null; S.sel = null; S.vrun++; S.warnMsg = "";
@@ -2813,13 +2912,14 @@ function exitVar(silent){
   if(v && v.returnIdx != null && !silent){
     S.idx = Math.max(0, Math.min(S.fens.length - 1, v.returnIdx));
   }
-  if(had && !silent) renderAll();
+  if(had && !silent) renderAll(true);
 }
 function ensureVarEval(){
   if(S.v && !S.v.evals[S.v.cursor]) analyzeVar();
 }
-function stepVar(delta){
+function stepVar(delta, fromAuto){
   if(!S.v) return;
+  if(!fromAuto) stopAutoDemo();
   closePromoModal();
   S.sel = null; S.warnMsg = "";
   if(delta < 0){
@@ -2830,19 +2930,21 @@ function stepVar(delta){
     if(S.v.cursor < S.v.moves.length) S.v.cursor++;
     else return;
   }
-  renderAll();
+  renderAll(false);
   ensureVarEval();
 }
 function jumpVarStep(k){
   if(!S.v) return;
+  stopAutoDemo();
   closePromoModal();
   S.sel = null; S.warnMsg = "";
   S.v.cursor = Math.max(0, Math.min(S.v.moves.length, k));
-  renderAll();
+  renderAll(false);
   ensureVarEval();
 }
 function startDemoLine(baseIdx, returnIdx, pvUcis, mode, title){
   if(!S.fens.length || baseIdx < 0 || baseIdx >= S.fens.length) return;
+  stopAutoDemo();
   closePromoModal();
   const startFen = S.fens[baseIdx];
   const ch = new Chess(startFen);
@@ -2866,20 +2968,26 @@ function startDemoLine(baseIdx, returnIdx, pvUcis, mode, title){
   S.v = {base:baseIdx, returnIdx, mode, title, fens, moves, evals, cursor:1};
   S.sel = null; S.warnMsg = ""; S.vrun++;
   if(S.engine2) S.engine2.stop();
-  renderAll();
+  renderAll(false);
   analyzeVar();
+  if(moves.length > 1) startAutoDemo();
 }
 
 function applyUserMove(from, to, promo){
+  stopAutoDemo();
   const uci = from + to + (promo || "");
   if(!S.v && S.idx < S.moves.length && S.moves[S.idx].uci === uci){
     goto(S.idx + 1);
     return;
   }
+  if(S.v && !S.v.moves.length && S.v.base < S.moves.length && S.moves[S.v.base].uci === uci){
+    goto(S.v.base + 1);
+    return;
+  }
   if(S.v && S.v.cursor < S.v.moves.length && S.v.moves[S.v.cursor].uci === uci){
     S.v.cursor++;
     S.sel = null; S.warnMsg = "";
-    renderAll();
+    renderAll(false);
     ensureVarEval();
     return;
   }
@@ -2908,7 +3016,7 @@ function applyUserMove(from, to, promo){
   S.v.evals.push(null);
   S.v.cursor = S.v.moves.length;
   S.sel = null; S.warnMsg = "";
-  renderAll();
+  renderAll(false);
   analyzeVar();
 }
 
@@ -2959,7 +3067,7 @@ async function analyzeVar(){
   }finally{ done(); }
 }
 
-/* ---------- Toshlarni bosish va sudrab yurish (Drag & Drop + Click) ---------- */
+/* ---------- Toshlarni bosish va sudrab yurish (Drag & Drop + Click + Dual-Turn Smart Move) ---------- */
 function sqFromPoint(clientX, clientY){
   const r = $("board").getBoundingClientRect();
   if(clientX < r.left || clientX >= r.right || clientY < r.top || clientY >= r.bottom) return null;
@@ -2978,7 +3086,7 @@ function flashWrongSquare(sq, turnColor){
     setTimeout(() => el.classList.remove("wrong-shake"), 320);
   }
   const side = turnColor === "w" ? "Oq" : "Qora";
-  showTurnWarn(`Hozir ${side}ning navbati! ${side} donani suring (yoki ◀ / ▶ bilan yurishlarni almashtiring).`);
+  showTurnWarn(`Hozir ${side}ning navbati! ${side} donani suring yoki ◀ bilan orqaga qayting.`);
 }
 function clearDragUI(){
   $("dragGhost").style.display = "none";
@@ -2987,19 +3095,50 @@ function clearDragUI(){
     el.classList.remove("dragging", "drag-over");
   });
 }
-
-$("board").addEventListener("pointerdown", e => {
-  if(e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+function resolveRetrySquare(sq, m){
+  if(sq === m.to) return m.from;
+  if(m.flags && (m.flags.includes("k") || m.flags.includes("q"))){
+    if(m.color === "w" && m.flags.includes("k") && sq === "f1") return "h1";
+    if(m.color === "w" && m.flags.includes("q") && sq === "d1") return "a1";
+    if(m.color === "b" && m.flags.includes("k") && sq === "f8") return "h8";
+    if(m.color === "b" && m.flags.includes("q") && sq === "d8") return "a8";
+  }
+  return sq;
+}
+function enterRetryMode(sq, pointerInfo){
+  if(S.v || S.idx <= 0) return false;
+  const prevIdx = S.idx - 1;
+  const prevFen = S.fens[prevIdx];
+  const m = S.moves[prevIdx];
+  if(!prevFen || !m) return false;
+  const prevChess = new Chess(prevFen);
+  const targetSq = resolveRetrySquare(sq, m);
+  const rp = prevChess.get(targetSq);
+  if(!rp || rp.color !== prevChess.turn()) return false;
+  stopAutoDemo();
+  S.v = {
+    base:prevIdx, returnIdx:S.idx, mode:"custom", title:"Boshqa yurish sinovi",
+    fens:[prevFen], moves:[], evals:[S.evals[prevIdx] || null], cursor:0
+  };
+  S.sel = targetSq;
+  S.warnMsg = "";
+  if(pointerInfo){
+    S.drag = {
+      sq:targetSq, piece:rp,
+      startX:pointerInfo.x, startY:pointerInfo.y,
+      active:false, pointerId:pointerInfo.id, wasSelected:false
+    };
+  }
+  renderAll(false);
+  return true;
+}
+function handleBoardDown(sq, x, y, pointerId){
   if(S.pendingPromo) return;
   if(!S.fens.length){
     showTurnWarn("Avval yuqoriga chess.com username kiriting va 'Analiz qilish' tugmasini bosing.");
     return;
   }
-  const sqEl = e.target.closest(".sq");
-  if(!sqEl) return;
-  const sq = sqEl.dataset.sq;
   const c = new Chess(curFen());
-
   if(S.sel && S.sel !== sq){
     const canMove = c.moves({square:S.sel, verbose:true}).some(m => m.to === sq);
     if(canMove){
@@ -3013,6 +3152,10 @@ $("board").addEventListener("pointerdown", e => {
     return;
   }
   if(p.color !== c.turn()){
+    if(!S.v && S.idx > 0 && enterRetryMode(sq, {x, y, id:pointerId})){
+      if(pointerId != null) try{ $("board").setPointerCapture(pointerId); }catch(_){}
+      return;
+    }
     if(S.sel){ S.sel = null; renderBoard(); }
     flashWrongSquare(sq, c.turn());
     return;
@@ -3020,9 +3163,16 @@ $("board").addEventListener("pointerdown", e => {
   const wasSelected = (S.sel === sq);
   S.sel = sq;
   S.warnMsg = "";
-  S.drag = {sq, piece:p, startX:e.clientX, startY:e.clientY, active:false, pointerId:e.pointerId, wasSelected};
+  S.drag = {sq, piece:p, startX:x, startY:y, active:false, pointerId, wasSelected};
   renderBoard();
-  try{ $("board").setPointerCapture(e.pointerId); }catch(_){}
+  if(pointerId != null) try{ $("board").setPointerCapture(pointerId); }catch(_){}
+}
+
+$("board").addEventListener("pointerdown", e => {
+  if(e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+  const sqEl = e.target.closest(".sq");
+  if(!sqEl) return;
+  handleBoardDown(sqEl.dataset.sq, e.clientX, e.clientY, e.pointerId);
 });
 
 $("board").addEventListener("pointermove", e => {
@@ -3091,6 +3241,60 @@ $("promoModal").addEventListener("click", e => {
   if(e.target === $("promoModal")){ closePromoModal(); S.sel = null; renderBoard(); }
 });
 
+/* ---------- Kesh (oxirgi o'yin) va ustuvor analiz ---------- */
+const CACHE_KEY = "ca_cached_game_v1";
+function saveGameCache(){
+  if(!S.game || !S.evals.length) return;
+  try{
+    const g = S.game;
+    const payload = {
+      user: S.user || "",
+      depth: +$("depth").value || 14,
+      game: {
+        url: g.url || "", pgn: g.pgn, time_class: g.time_class || "",
+        end_time: g.end_time || 0, white: g.white, black: g.black, rules: g.rules
+      },
+      evals: S.evals
+    };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+  }catch(e){}
+}
+function loadGameCache(){
+  try{
+    const raw = localStorage.getItem(CACHE_KEY);
+    if(!raw) return false;
+    const data = JSON.parse(raw);
+    if(!data || !data.game || !data.game.pgn || !Array.isArray(data.evals)) return false;
+    const parsed = parseGame(data.game);
+    if(parsed.fens.length !== data.evals.length) return false;
+    S.user = data.user || "";
+    if(S.user) $("user").value = S.user;
+    if(data.depth) $("depth").value = String(data.depth);
+    S.games = [data.game];
+    fillGameSelect();
+    S.game = data.game;
+    S.fens = parsed.fens;
+    S.moves = parsed.moves;
+    S.evals = data.evals;
+    S.idx = 0;
+    S.flipped = !!S.user && data.game.black.username.toLowerCase() === S.user.toLowerCase();
+    computeInfo();
+    renderAll(true);
+    const done = S.evals.filter(Boolean).length, n = S.fens.length;
+    setProgress(done, n, done === n ? "Keshdan tiklandi ✓ (tayyor)" : `Keshdan tiklandi: ${done}/${n}`);
+    setMsg(data.game.white.username + " vs " + data.game.black.username + " · keshdan tiklandi");
+    return true;
+  }catch(e){ return false; }
+}
+
+function nextAnalysisIndex(){
+  const n = S.fens.length;
+  if(S.idx >= 0 && S.idx < n && !S.evals[S.idx]) return S.idx;
+  if(S.idx - 1 >= 0 && S.idx - 1 < n && !S.evals[S.idx - 1]) return S.idx - 1;
+  for(let i = 0; i < n; i++) if(!S.evals[i]) return i;
+  return -1;
+}
+
 /* ---------- Asosiy analiz ---------- */
 function setProgress(done, total, text){
   $("bar").style.width = (total ? done/total*100 : 0) + "%";
@@ -3124,7 +3328,7 @@ async function analyzeGame(g){
   S.evals = new Array(S.fens.length).fill(null);
   S.info = []; S.idx = 0; S.warnMsg = "";
   S.flipped = !!S.user && g.black.username.toLowerCase() === S.user.toLowerCase();
-  renderAll();
+  renderAll(true);
   setMsg(g.white.username + " vs " + g.black.username + " · " + (g.time_class||"") +
          " · natija: " + (g.white.result === "win" ? "1-0" : g.black.result === "win" ? "0-1" : "½-½"));
 
@@ -3134,18 +3338,25 @@ async function analyzeGame(g){
   try{
     await ensureEngine();
     const n = S.fens.length;
-    for(let i=0;i<n;i++){
-      if(run !== S.run) break;
+    while(run === S.run){
+      const i = nextAnalysisIndex();
+      if(i < 0) break;
       const ev = await evalPos(S.fens[i], depth);
       if(run !== S.run) break;
       S.evals[i] = ev;
       computeInfo();
-      setProgress(i+1, n, `Analiz: ${i+1} / ${n} pozitsiya (depth ${depth})`);
-      if(S.v || S.drag){ renderGraph(); renderMoves(); playerNames(); renderSummary(); }
-      else renderAll();
+      const done = S.evals.filter(Boolean).length;
+      setProgress(done, n, `Analiz: ${done} / ${n} pozitsiya (depth ${depth})`);
+      renderEvalBar(); renderGraph(); renderMoves(false); playerNames(); renderSummary(); renderControls();
+      const affectsCur = !S.v && (i === S.idx || i === S.idx - 1);
+      if(affectsCur && !S.sel && !S.drag){
+        renderBoard();
+        renderMoveInfo();
+      }
     }
     if(run === S.run){
-      setProgress(1, 1, "Analiz tugadi ✓  (← → tugmalari yoki yurishlar ro'yxatidan ko'ring)");
+      saveGameCache();
+      setProgress(1, 1, "Analiz tugadi ✓  (← → yoki ⚠️ xatolar tugmasi bilan ko'ring)");
     }
   }catch(e){
     setMsg("Xato: " + e.message, true);
@@ -3183,7 +3394,11 @@ $("bFirst").onclick = () => goto(0);
 $("bPrev").onclick = () => S.v ? stepVar(-1) : goto(S.idx - 1);
 $("bNext").onclick = () => S.v ? stepVar(1) : goto(S.idx + 1);
 $("bLast").onclick = () => goto(S.fens.length - 1);
-$("bFlip").onclick = () => { S.flipped = !S.flipped; renderAll(); };
+$("bFlip").onclick = () => { S.flipped = !S.flipped; renderAll(false); };
+$("bPrevErr").onclick = () => gotoNextMistake(-1);
+$("bNextErr").onclick = () => gotoNextMistake(1);
+$("fltAll").onclick = () => { S.onlyErrors = false; renderMoves(true); };
+$("fltErr").onclick = () => { S.onlyErrors = true; renderMoves(true); };
 $("moves").addEventListener("click", e => {
   const b = e.target.closest("button[data-i]"); if(b) goto(+b.dataset.i);
 });
@@ -3195,6 +3410,10 @@ $("moveInfo").addEventListener("click", e => {
   if(act === "exit") exitVar();
   else if(act === "vprev") stepVar(-1);
   else if(act === "vnext") stepVar(1);
+  else if(act === "toggleplay") toggleAutoDemo();
+  else if(act === "replay"){
+    if(S.v){ S.v.cursor = 1; renderAll(false); ensureVarEval(); startAutoDemo(); }
+  }
   else if(act === "engine"){
     const ev = curEval();
     if(ev && ev.best) applyUserMove(ev.best.slice(0,2), ev.best.slice(2,4), ev.best[4]);
@@ -3227,12 +3446,14 @@ document.addEventListener("keydown", e => {
   }
   else if(e.key === "Home"){ goto(0); }
   else if(e.key === "End"){ goto(S.fens.length - 1); }
-  else if(e.key === "f" || e.key === "F"){ S.flipped = !S.flipped; renderAll(); }
+  else if(e.key === "f" || e.key === "F"){ S.flipped = !S.flipped; renderAll(false); }
 });
 
-try{ const u = localStorage.getItem("ca_user"); if(u) $("user").value = u; }catch(e){}
-renderBoard();
-renderMoveInfo();
+if(!loadGameCache()){
+  try{ const u = localStorage.getItem("ca_user"); if(u) $("user").value = u; }catch(e){}
+  renderBoard();
+  renderMoveInfo();
+}
 </script>
 </body>
 </html>
