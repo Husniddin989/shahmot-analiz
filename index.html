@@ -3,32 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chess Analyzer</title>
+<title>Chess Analyzer — Shaxmat Tahlili &amp; Darsliklar</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='4' y='4' width='92' height='92' rx='21' fill='%23161d17' stroke='%2381b64c' stroke-width='5'/%3E%3Cpolygon points='37,19 41,11.5 46,16 50,9.5 54,16 59,11.5 63,19' fill='%23ffd859'/%3E%3Cpath d='M27,79 H73 V72 C73,69.5 70,68 67,68 C71,54 69.5,38 62,31 L59,24 L54,28 L48.5,23 L45,29 C36,32 28,42 26,49 C25,53 27,56 31,55.5 C36,55 41.5,52.5 44.5,49.5 C44,59.5 36,63.5 33,68 C29.5,68 27,69.5 27,72 Z' fill='%23f7f2e2' stroke='%231d1a16' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='42.5' cy='41.5' r='2.6' fill='%2363ae3a'/%3E%3Crect x='25' y='78' width='50' height='5.5' rx='2.5' fill='%23e8b93a'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="./logo.png">
+<link rel="apple-touch-icon" href="./logo.png">
 <style>
 *{box-sizing:border-box}
 :root{
-  --bg:#161512;--panel:#262421;--line:#3a3834;--text:#e2e0dc;--muted:#999690;--accent:#81b64c;
-  --lt:#f0d9b5;--dk:#b58863;--bw:min(calc(100vw - 68px),520px);
+  --bg:#12110f;--panel:rgba(36,34,30,.78);--line:rgba(255,255,255,.09);--text:#e8e6e1;--muted:#a09d96;--accent:#81b64c;
+  --lt:#f0d9b5;--dk:#b58863;--rim:#5c3d24;--bw:min(calc(100vw - 68px),520px);
   --best:#81b64c;--good:#96af8b;--inacc:#e6c229;--mist:#e8892b;--blun:#d9443b;--threat:#a855f7;
 }
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.48 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--panel)}
-h1{font-size:18px;margin:0 6px 0 0}
-input,select,button{font:inherit;color:inherit;background:#312e2b;border:1px solid var(--line);border-radius:6px;padding:7px 10px}
-input{width:170px}
-button{cursor:pointer;transition:background .12s,border-color .12s}
-button:hover:not(:disabled){border-color:#69655f;background:#3b3733}
-button.primary{background:var(--accent);border-color:var(--accent);color:#10150a;font-weight:600}
-button.primary:hover:not(:disabled){background:#8ec555;border-color:#8ec555}
-button.active-mode{background:#34568b;border-color:#5b8cff;color:#fff;font-weight:600}
-button.watching{background:rgba(217,68,59,.2);border-color:#ef4444;color:#ffd0cd;font-weight:600}
+html,body,main,.board-col,.side-col,#moveInfo,#moves,#board{overflow-anchor:none}
+body{
+  margin:0;color:var(--text);font:15px/1.48 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(circle at 10% 8%,rgba(129,182,76,.14),transparent 42%),
+             radial-gradient(circle at 88% 15%,rgba(235,190,65,.09),transparent 38%),
+             radial-gradient(circle at 50% 90%,rgba(91,140,255,.07),transparent 48%),
+             var(--bg);
+  min-height:100vh;
+}
+body[data-theme="emerald"]{--lt:#eeeed2;--dk:#769656;--rim:#395228}
+body[data-theme="ice"]{--lt:#dee3e6;--dk:#7692ad;--rim:#33495e}
+body[data-theme="glass"]{--lt:rgba(232,240,255,.26);--dk:rgba(34,42,58,.68);--rim:#2c384e}
+header{
+  padding:11px 16px;border-bottom:1px solid var(--line);display:flex;gap:9px;flex-wrap:wrap;align-items:center;
+  background:rgba(28,26,23,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  position:relative;z-index:10;box-shadow:0 4px 20px rgba(0,0,0,.3);
+}
+.brand{display:flex;align-items:center;gap:9px;margin-right:4px}
+.brand-logo{width:36px;height:36px;flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+.brand-txt{display:flex;flex-direction:column;line-height:1.15}
+.brand-title{font-size:16px;font-weight:800;letter-spacing:-.01em;color:#f5f3ee}
+.brand-sub{font-size:11px;color:var(--accent);font-weight:600;letter-spacing:.02em}
+input,select,button{font:inherit;color:inherit;background:rgba(49,46,43,.92);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
+input{width:165px}
+button{cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+button:hover:not(:disabled){border-color:rgba(255,255,255,.24);background:#3d3935}
+button:active:not(:disabled){transform:translateY(1px)}
+button.primary{background:linear-gradient(135deg,#8ec555,#6fa13c);border-color:var(--accent);color:#0e1508;font-weight:700}
+button.primary:hover:not(:disabled){background:linear-gradient(135deg,#9bd460,#7cb344)}
+button.active-mode{background:linear-gradient(135deg,#446cb3,#2f4d82);border-color:#6899f5;color:#fff;font-weight:600}
+button.watching{background:rgba(217,68,59,.22);border-color:#ef4444;color:#ffd0cd;font-weight:600}
+button.learn-btn{background:rgba(235,190,65,.14);border-color:rgba(235,190,65,.45);color:#ffe49c;font-weight:600}
+button.learn-btn:hover{background:rgba(235,190,65,.24);border-color:#f5cf6b}
 @keyframes pulseDot{0%,100%{opacity:1}50%{opacity:.25}}
 .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:6px;vertical-align:1px;animation:pulseDot 1.2s infinite}
 button:disabled{opacity:.45;cursor:default}
-.apk-btn{display:inline-flex;align-items:center;gap:5px;text-decoration:none;font:inherit;color:inherit;background:#312e2b;border:1px solid var(--line);border-radius:6px;padding:7px 10px;transition:background .12s,border-color .12s}
-.apk-btn:hover{border-color:#69655f;background:#3b3733}
-.eng-badge{font-size:12px;font-weight:700;padding:4px 9px;border-radius:12px;background:rgba(129,182,76,.16);border:1px solid var(--accent);color:#c8f59b}
-#gameSel{max-width:100%;min-width:200px;flex:1 1 260px}
+.apk-btn{display:inline-flex;align-items:center;gap:5px;text-decoration:none;font:inherit;color:inherit;background:rgba(49,46,43,.92);border:1px solid var(--line);border-radius:7px;padding:7px 10px;transition:background .12s,border-color .12s}
+.apk-btn:hover{border-color:rgba(255,255,255,.24);background:#3d3935}
+.eng-badge{font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:12px;background:rgba(129,182,76,.16);border:1px solid rgba(129,182,76,.55);color:#c8f59b}
+#gameSel{max-width:100%;min-width:190px;flex:1 1 240px}
 main{display:grid;grid-template-columns:auto minmax(380px,1fr);gap:18px;padding:16px;max-width:1280px;margin:0 auto;align-items:start}
 .board-col{position:sticky;top:12px}
 .side-col{min-width:0}
@@ -41,33 +66,50 @@ main{display:grid;grid-template-columns:auto minmax(380px,1fr);gap:18px;padding:
   main{padding:10px;gap:12px}
   header{padding:10px 12px;gap:8px}
 }
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+.panel{
+  background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;
+  box-shadow:0 8px 24px rgba(0,0,0,.28);
+}
 .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
 .player{display:flex;justify-content:space-between;align-items:center;padding:4px 2px;font-weight:600;width:calc(var(--bw) + 30px);max-width:100%}
 .player small{color:var(--muted);font-weight:400;margin-left:6px}
 .player .acc{font-weight:600;color:var(--accent)}
 .boardwrap{display:flex;gap:8px;align-items:stretch}
-.evalbar{width:22px;height:var(--bw);background:#1b1a18;border-radius:4px;position:relative;overflow:hidden;border:1px solid var(--line);flex:none}
+.evalbar{width:22px;height:var(--bw);background:#1b1a18;border-radius:5px;position:relative;overflow:hidden;border:1px solid var(--line);flex:none}
 .evalbar .w{position:absolute;left:0;right:0;background:#eceae4;transition:height .25s ease}
 .boardbox{position:relative;width:var(--bw);height:var(--bw);flex:none}
-.board{position:relative;width:100%;height:100%;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:4px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:default}
+.board{
+  position:relative;width:100%;height:100%;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);
+  border-radius:6px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;
+  box-shadow:0 8px 28px rgba(0,0,0,.52);transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease;
+}
+.boardwrap.mode-3d .boardbox{perspective:1100px;margin-bottom:14px}
+.boardwrap.mode-3d .board{
+  transform:rotateX(20deg) scale(.97);transform-origin:center center;
+  border:4px solid var(--rim);border-radius:9px;
+  box-shadow:0 13px 0 #3a2717,0 24px 40px rgba(0,0,0,.72);
+}
+.boardwrap.mode-3d .pc{transform:translateY(-9%) scale(1.08)}
+.boardwrap.mode-3d .pc svg{filter:drop-shadow(0 7px 5px rgba(0,0,0,.6))}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:default;touch-action:none}
 .sq.can-grab{cursor:grab}
 .sq.can-move{cursor:pointer}
 .sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
 .sq.hl::before{content:"";position:absolute;inset:0;background:rgba(255,235,59,.42);z-index:0}
 .sq.sel::before{content:"";position:absolute;inset:0;background:rgba(80,160,255,.55);z-index:0}
 .sq.chk::before{content:"";position:absolute;inset:0;background:radial-gradient(circle, rgba(255,55,55,.92) 0%, rgba(217,68,59,.55) 65%, transparent 100%);z-index:0}
-.sq.drag-over{box-shadow:inset 0 0 0 3px rgba(255,255,255,.82)}
-.sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,90,32,.52);z-index:4;pointer-events:none}
-.sq.cap::after{content:"";position:absolute;inset:3px;border-radius:50%;border:5px solid rgba(20,90,32,.55);z-index:4;pointer-events:none}
+.sq.drag-over{box-shadow:inset 0 0 0 3px rgba(255,255,255,.85)}
+.sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(20,90,32,.56);z-index:4;pointer-events:none;box-shadow:0 0 8px rgba(129,182,76,.45)}
+.sq.cap::after{content:"";position:absolute;inset:3px;border-radius:50%;border:5px solid rgba(20,90,32,.58);z-index:4;pointer-events:none}
 .sq.dot:hover::after,.sq.cap:hover::after{transform:scale(1.1);opacity:.9}
-.sq i.r,.sq i.f{position:absolute;font-style:normal;font-size:10px;font-weight:700;font-family:system-ui,sans-serif;opacity:.75;pointer-events:none;z-index:1}
-.sq.l i.r,.sq.l i.f{color:#9a714f}
-.sq.d i.r,.sq.d i.f{color:#e7cfa9}
+.sq i.r,.sq i.f{position:absolute;font-style:normal;font-size:10px;font-weight:700;font-family:system-ui,sans-serif;opacity:.82;pointer-events:none;z-index:1}
+.sq.l i.r,.sq.l i.f{color:#5e4632}
+.sq.d i.r,.sq.d i.f{color:#f0dec0}
+body[data-theme="glass"] .sq.l i.r,body[data-theme="glass"] .sq.l i.f{color:#1b2434}
 .sq i.r{top:2px;left:3px}.sq i.f{bottom:1px;right:3px}
-.pc{position:relative;z-index:2;width:86%;height:86%;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .1s ease}
-.pc svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.38));pointer-events:none}
+.pc{position:relative;z-index:2;width:86%;height:86%;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .16s ease}
+.pc svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.42));pointer-events:none}
 .sq.dragging .pc{opacity:.25;transform:scale(.9)}
 @keyframes wrongShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-3px)}}
 .sq.wrong-shake .pc{animation:wrongShake .28s ease}
@@ -75,19 +117,19 @@ main{display:grid;grid-template-columns:auto minmax(380px,1fr);gap:18px;padding:
 .sq .badge{position:absolute;top:2px;right:2px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-size:11px;font-weight:800;line-height:18px;text-align:center;color:#111;z-index:6;box-shadow:0 1px 4px rgba(0,0,0,.55);pointer-events:none}
 .sq .badge.b-best{background:var(--best)}.sq .badge.b-good{background:var(--good)}.sq .badge.b-inacc{background:var(--inacc)}.sq .badge.b-mist{background:var(--mist)}.sq .badge.b-blun{background:var(--blun);color:#fff}
 svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
-#dragGhost{position:fixed;width:66px;height:66px;pointer-events:none;z-index:9999;display:none;transform:translate(-50%,-50%) scale(1.12);filter:drop-shadow(0 8px 14px rgba(0,0,0,.55))}
+#dragGhost{position:fixed;width:66px;height:66px;pointer-events:none;z-index:9999;display:none;transform:translate(-50%,-50%) scale(1.14);filter:drop-shadow(0 10px 16px rgba(0,0,0,.62))}
 #dragGhost svg{width:100%;height:100%}
-#promoModal{position:absolute;inset:0;background:rgba(16,15,13,.78);display:none;align-items:center;justify-content:center;z-index:20;backdrop-filter:blur(2px)}
+#promoModal{position:absolute;inset:0;background:rgba(16,15,13,.8);display:none;align-items:center;justify-content:center;z-index:20;backdrop-filter:blur(4px)}
 #promoModal.open{display:flex}
-.promo-card{background:var(--panel);border:1px solid #5a5651;border-radius:10px;padding:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.7);max-width:92%}
+.promo-card{background:#282521;border:1px solid #5a5651;border-radius:12px;padding:14px;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.72);max-width:92%}
 .promo-title{font-weight:700;font-size:14px;margin-bottom:10px}
 .promo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
 .promo-btn{background:#35322e;border:1px solid var(--line);border-radius:8px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 .promo-btn:hover{background:#44403b;border-color:var(--accent)}
 .promo-btn svg{width:44px;height:44px}
 .promo-btn span{font-size:12px;font-weight:600}
-.turnbar{margin:8px 0 0 30px;padding:7px 11px;border-radius:6px;background:var(--panel);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:var(--bw);max-width:calc(100% - 30px)}
-.turnbar.warn{border-color:var(--mist);background:rgba(232,137,43,.12);color:#ffd8a8}
+.turnbar{margin:8px 0 0 30px;padding:7px 11px;border-radius:7px;background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:var(--bw);max-width:calc(100% - 30px)}
+.turnbar.warn{border-color:var(--mist);background:rgba(232,137,43,.14);color:#ffd8a8}
 .turn-dot{width:13px;height:13px;border-radius:50%;border:1.5px solid #888;flex:none}
 .turn-dot.w{background:#f5f5f5;border-color:#bbb}.turn-dot.b{background:#222;border-color:#666}
 .legend{margin:6px 0 0 30px;display:flex;flex-wrap:wrap;gap:10px 14px;font-size:12px;color:var(--muted);width:var(--bw);max-width:calc(100% - 30px)}
@@ -95,20 +137,21 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .leg-item{display:inline-flex;align-items:center;gap:5px}
 .leg-sw{width:16px;height:4px;border-radius:2px;display:inline-block}
 .leg-sw.best{background:var(--best)}.leg-sw.bad{background:var(--blun)}.leg-sw.threat{border-top:3px dashed var(--threat);height:0;background:transparent}.leg-sw.next{border-top:3px dashed #60a5fa;height:0;background:transparent}
-.controls{display:flex;gap:6px;margin:8px 0 0 30px;flex-wrap:wrap;align-items:center}
-.controls button{min-width:42px}
-.controls button.err-nav{font-size:13px;padding:7px 10px;border-color:rgba(232,137,43,.45);color:#ffd29d}
+.controls{display:flex;gap:6px;margin:8px 0 0 30px;flex-wrap:wrap;align-items:center;width:var(--bw);max-width:calc(100% - 30px)}
+.controls button,.controls select{min-width:40px;font-size:13px;padding:6px 9px}
+.controls button.err-nav{border-color:rgba(232,137,43,.45);color:#ffd29d}
 .controls button.err-nav:hover:not(:disabled){background:rgba(232,137,43,.16);border-color:var(--mist)}
 #moveInfo{margin:0 0 12px;min-height:140px;width:100%}
 #moveInfo .big{font-size:17px;font-weight:700;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 #moveInfo .eval-row{margin-top:4px;font-size:13px;color:var(--muted)}
 #moveInfo .note{font-size:12px;color:var(--muted);margin-top:10px;padding-top:8px;border-top:1px solid #32302c}
-.exp-card{border-radius:8px;padding:10px 12px;margin-top:10px;border-left:4px solid var(--line);background:#1e1c19}
+.exp-card{border-radius:8px;padding:10px 12px;margin-top:10px;border-left:4px solid var(--line);background:rgba(24,22,19,.8)}
 .exp-card h3{font-size:13px;margin:0 0 5px;display:flex;align-items:center;gap:6px;font-weight:700;color:var(--text)}
 .exp-card p{margin:4px 0;font-size:14px}
 .exp-card.what{border-left-color:#5b8cff}
-.exp-card.why{border-left-color:var(--blun);background:rgba(217,68,59,.08)}
-.exp-card.best{border-left-color:var(--best);background:rgba(129,182,76,.09)}
+.exp-card.why{border-left-color:var(--blun);background:rgba(217,68,59,.1)}
+.exp-card.best{border-left-color:var(--best);background:rgba(129,182,76,.11)}
+.exp-card.lesson{border-left-color:#f0b93b;background:rgba(240,185,59,.11)}
 .move-pill-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .move-pill{background:#2d2a26;border:1px solid #413d38;border-radius:5px;padding:3px 7px;font-size:12.5px;line-height:1.35;color:#e5e3df}
 .move-pill.b{background:#22201d;color:#d0cec9}
@@ -129,7 +172,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .t-best{background:var(--best)}.t-good{background:var(--good)}.t-inacc{background:var(--inacc)}.t-mist{background:var(--mist)}.t-blun{background:var(--blun);color:#fff}.t-var{background:#7b9cff}
 .muted{color:var(--muted)}
 #progress{height:6px;background:#1c1b19;border-radius:3px;overflow:hidden;margin-top:6px}
-#progress div{height:100%;width:0;background:var(--accent);transition:width .2s}
+#progress div{height:100%;width:0;background:linear-gradient(90deg,#81b64c,#a8e063);transition:width .2s}
 .sumgrid{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;align-items:center}
 .sumgrid .h{color:var(--muted);font-size:12px}
 .cnt span{display:inline-block;min-width:22px;text-align:center;border-radius:4px;margin-right:3px;font-size:12px;font-weight:700;color:#111;padding:1px 4px}
@@ -149,11 +192,52 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 #moves button i{font-style:normal;font-weight:700}
 #msg{padding:10px 16px;max-width:1280px;margin:0 auto}
 #msg.err{color:#ff8a80}
+
+/* ---------- Darsliklar va Kitoblar Modal ---------- */
+.modal-bg{position:fixed;inset:0;background:rgba(10,10,9,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:1000;padding:14px}
+.modal-bg.open{display:flex}
+.modal-box{background:#1f1d1a;border:1px solid rgba(255,255,255,.14);border-radius:14px;width:min(880px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.7);overflow:hidden}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);background:#262420;flex-wrap:wrap}
+.modal-head h2{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+.tab-group{display:flex;gap:6px}
+.tab-btn{padding:6px 12px;border-radius:8px;font-size:13px;background:#2f2c28;color:var(--muted)}
+.tab-btn.active{background:var(--accent);color:#10150a;border-color:var(--accent);font-weight:700}
+.modal-body{padding:16px;overflow:auto;flex:1}
+.learn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.learn-card{background:#272420;border:1px solid var(--line);border-radius:10px;padding:13px;display:flex;flex-direction:column;gap:8px;justify-content:space-between}
+.learn-card h3{margin:0;font-size:15px;color:#f3f1ec}
+.learn-card p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+.lvl-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:rgba(129,182,76,.18);color:#b7f07c;align-self:flex-start}
+.lvl-tag.mid{background:rgba(230,194,41,.18);color:#ffe47a}
+.lvl-tag.pro{background:rgba(168,85,247,.2);color:#dfb5ff}
+.book-reader{background:#181614;border:1px solid var(--line);border-radius:10px;padding:16px;line-height:1.68}
+.book-reader h3{margin:0 0 6px;font-size:18px;color:#fff}
+.book-reader h4{margin:16px 0 6px;font-size:15px;color:var(--accent)}
+.book-reader p{margin:6px 0;font-size:14.5px;color:#dedcd7}
+.ext-libs{margin-top:14px;padding:12px;border-radius:8px;background:rgba(91,140,255,.08);border:1px solid rgba(91,140,255,.25);font-size:13px}
+.ext-libs a{color:#8ab4ff;margin-right:14px;display:inline-block;margin-top:4px}
 </style>
 </head>
-<body>
+<body data-theme="wood">
 <header>
-  <h1>♞ Chess Analyzer</h1>
+  <div class="brand">
+    <svg class="brand-logo" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#223125"/><stop offset="100%" stop-color="#111412"/></linearGradient>
+        <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe577"/><stop offset="100%" stop-color="#d89d28"/></linearGradient>
+        <linearGradient id="lg-iv" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fdf9eb"/><stop offset="100%" stop-color="#dfd2b4"/></linearGradient>
+      </defs>
+      <rect x="4" y="4" width="92" height="92" rx="21" fill="url(#lg-bg)" stroke="#81b64c" stroke-width="4.5"/>
+      <polygon points="37,19 41,11.5 46,16 50,9.5 54,16 59,11.5 63,19" fill="url(#lg-gold)"/>
+      <path d="M27,79 H73 V72 C73,69.5 70,68 67,68 C71,54 69.5,38 62,31 L59,24 L54,28 L48.5,23 L45,29 C36,32 28,42 26,49 C25,53 27,56 31,55.5 C36,55 41.5,52.5 44.5,49.5 C44,59.5 36,63.5 33,68 C29.5,68 27,69.5 27,72 Z" fill="url(#lg-iv)" stroke="#1d1a16" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="42.5" cy="41.5" r="2.4" fill="#63ae3a"/>
+      <rect x="25" y="78" width="50" height="5.5" rx="2.5" fill="url(#lg-gold)"/>
+    </svg>
+    <div class="brand-txt">
+      <span class="brand-title">Chess Analyzer</span>
+      <span class="brand-sub">Shaxmat tahlili &amp; akademiya</span>
+    </div>
+  </div>
   <span id="engBadge" class="eng-badge" title="Stockfish 19 NNUE WebAssembly (nn-61e7af4bb97d.nnue)">⚡ Stockfish 19 NNUE</span>
   <input id="user" placeholder="chess.com username" autocomplete="off" spellcheck="false">
   <select id="depth" title="Analiz chuqurligi (katta = sekinroq, aniqroq)">
@@ -165,6 +249,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
   <button id="go" class="primary">Analiz qilish</button>
   <button id="bWatch" title="Chess.com'da o'yiningiz tugashi bilan avtomatik yuklab analiz qiladi">📡 Live kuzatuv</button>
   <button id="bFree" title="Bo'sh taxtada boshidan o'zingiz yurib jonli Stockfish tahlilini ko'ring">♟️ Erkin jonli taxta</button>
+  <button id="bLearn" class="learn-btn" title="O'zbek tilidagi shaxmat darsliklari va kitoblari">📚 Darslik &amp; Kitoblar</button>
   <a id="apkBtn" class="apk-btn" href="./chess-analyzer.apk" download="chess-analyzer.apk" title="Android uchun APK faylni yuklab olish">📱 APK</a>
   <select id="gameSel" disabled><option>O'yinlar ro'yxati</option></select>
 </header>
@@ -173,7 +258,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 <main>
   <section class="board-col">
     <div class="player" id="pTop"></div>
-    <div class="boardwrap">
+    <div class="boardwrap" id="boardwrap">
       <div class="evalbar" id="evalbar"><div class="w" id="evalw"></div></div>
       <div class="boardbox">
         <div class="board" id="board"></div>
@@ -195,6 +280,13 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
       <button id="bNext" title="Oldinga (→)">▶</button>
       <button id="bLast" title="Oxiriga (End)">⏭</button>
       <button id="bFlip" title="Taxtani aylantirish (F)">⇅</button>
+      <button id="b3d" title="3D / 2D ko'rinishni almashtirish">🎲 3D</button>
+      <select id="themeSel" title="Taxta rangi va mavzusi">
+        <option value="wood">🌲 Yog'och</option>
+        <option value="emerald">💚 Zumrad</option>
+        <option value="ice">❄️ Muz</option>
+        <option value="glass">🔮 Shisha</option>
+      </select>
       <button id="bPrevErr" class="err-nav" title="Oldingi xatoga o'tish">⚠️ Oldingi xato</button>
       <button id="bNextErr" class="err-nav" title="Keyingi xatoga o'tish">Keyingi xato ⚠️</button>
     </div>
@@ -230,6 +322,19 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
   </section>
 </main>
 <div id="dragGhost"></div>
+<div id="learnModal" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>📚 Shaxmat Akademiyasi (O'zbek tilida)</h2>
+      <div class="tab-group">
+        <button id="tabLessons" class="tab-btn active">🎓 Darsliklar (8)</button>
+        <button id="tabBooks" class="tab-btn">📖 Kitoblar (5)</button>
+        <button id="learnClose" style="font-size:13px">✕ Yopish</button>
+      </div>
+    </div>
+    <div class="modal-body" id="learnBody"></div>
+  </div>
+</div>
 
 <script>
 /*
@@ -2053,11 +2158,48 @@ const S = {
   demoTimer:null, onlyErrors:false,
   // 2 ta jonli rejim holati
   freeMode:false, freeRun:0,
-  watching:false, watchTimer:null, lastWatchedKey:""
+  watching:false, watchTimer:null, lastWatchedKey:"",
+  // 3D ko'rinish, mavzu, darslik va kitoblar holati
+  mode3d:false, theme:"wood",
+  lesson:null, learnTab:"lessons", openBook:null
 };
 
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function setMsg(t, err){ const m=$("msg"); m.textContent=t; m.className = err ? "err" : "muted"; }
+function preserveScroll(fn){
+  const hasWin = typeof window !== "undefined" && typeof window.scrollY === "number";
+  const sx = hasWin ? (window.scrollX || 0) : 0;
+  const sy = hasWin ? window.scrollY : 0;
+  const res = fn();
+  if(hasWin && typeof window.scrollTo === "function"){
+    const cx = window.scrollX || 0, cy = window.scrollY;
+    if(cx !== sx || cy !== sy) window.scrollTo(sx, sy);
+    if(typeof requestAnimationFrame === "function"){
+      requestAnimationFrame(() => {
+        if((window.scrollX || 0) !== sx || window.scrollY !== sy) window.scrollTo(sx, sy);
+      });
+    }
+  }
+  return res;
+}
+function set3D(on){
+  S.mode3d = !!on;
+  const wrap = $("boardwrap"), btn = $("b3d");
+  if(wrap) wrap.classList.toggle("mode-3d", S.mode3d);
+  if(btn) btn.classList.toggle("active-mode", S.mode3d);
+  try{ localStorage.setItem("ca_3d", S.mode3d ? "1" : "0"); }catch(e){}
+}
+const VALID_THEMES = ["wood", "emerald", "ice", "glass"];
+function setTheme(t){
+  const theme = VALID_THEMES.includes(t) ? t : "wood";
+  S.theme = theme;
+  if(typeof document !== "undefined" && document.body && typeof document.body.setAttribute === "function"){
+    document.body.setAttribute("data-theme", theme);
+  }
+  const sel = $("themeSel");
+  if(sel) sel.value = theme;
+  try{ localStorage.setItem("ca_theme", theme); }catch(e){}
+}
 
 /* ---------- Stockfish 19 NNUE (WebAssembly) ---------- */
 class Engine {
@@ -2325,8 +2467,9 @@ function fillGameSelect(){
 function parseGame(g){
   const src = new Chess();
   if(!src.load_pgn(g.pgn)) throw new Error("PGN o'qib bo'lmadi.");
+  const hdr = typeof src.header === "function" ? src.header() : {};
   const hist = src.history({verbose:true});
-  const rep = new Chess();
+  const rep = hdr && hdr.FEN ? new Chess(hdr.FEN) : new Chess();
   const fens = [rep.fen()];
   const moves = [];
   for(const m of hist){
@@ -2615,10 +2758,12 @@ function renderBoard(){
   }
   const arrows = getBoardArrows();
   html += arrowSvg(arrows);
-  $("board").innerHTML = html;
-  renderLegend(arrows);
-  renderTurnBar(c);
-  renderControls();
+  preserveScroll(() => {
+    $("board").innerHTML = html;
+    renderLegend(arrows);
+    renderTurnBar(c);
+    renderControls();
+  });
 }
 
 function renderTurnBar(chessObj){
@@ -2741,53 +2886,66 @@ function freeControlsHtml(e){
     `<button data-act="freereset">🆕 Taxtani boshidan boshlash</button></div>`;
 }
 
+function lessonCardHtml(){
+  if(!S.lesson || !Array.isArray(S.lesson.notes)) return "";
+  const note = S.lesson.notes[S.idx];
+  if(!note) return "";
+  return `<div class="exp-card lesson"><h3>🎓 Dars izohi — ${esc(S.lesson.title)}</h3><p>${esc(note)}</p></div>`;
+}
+
 function renderMoveInfo(){
   const box = $("moveInfo");
-  if(!S.fens.length){
-    box.innerHTML = `<div class="muted">Chess.com username kiriting yoki <b>♟️ Erkin jonli taxta</b> rejimida istalgan toshni surib real-time Stockfish tahlilini ko'ring.</div>` +
-      `<div class="btns"><button data-act="freestart" class="primary">♟️ Erkin jonli taxtada boshlash</button></div>`;
-    return;
-  }
-  if(S.v){ box.innerHTML = varInfoHtml(); return; }
-  const e = S.evals[S.idx];
-  if(S.idx === 0){
-    const ttl = S.freeMode ? "Erkin jonli taxta" : "Boshlang'ich pozitsiya";
-    const sub = S.freeMode
-      ? "Taxtada istalgan oq donani bosib yoki sudrab yuring — Stockfish har bir yurishingizni darhol tahlil qiladi."
-      : "Keyingi yurishga o'tish uchun <b>▶</b> (yoki klaviaturada <b>→</b>) tugmasini bosing, yoki yurishlar ro'yxatidan biror xatoni tanlang.";
-    box.innerHTML = `<div class="big">${ttl}</div><div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b></div>` +
-      `<div class="exp-card what"><h3>📌 Boshlash uchun</h3><p>${sub}</p></div>` +
-      freeControlsHtml(e) + NOTE;
-    return;
-  }
-  const i = S.idx - 1, m = S.moves[i], inf = S.info[i], e0 = S.evals[i];
-  const num = Math.floor(i/2) + 1, pre = m.color === "w" ? num + "." : num + "...";
-  let h = `<div class="big">${pre} ${esc(uzSan(m.san))}${tagHtml(inf)}</div>`;
-  h += `<div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b>`;
-  if(inf && inf.loss >= 8) h += ` · g'alaba ehtimoli <b style="color:#ff9e92">−${inf.loss.toFixed(0)}%</b>`;
-  h += `</div>`;
+  return preserveScroll(() => {
+    if(!S.fens.length){
+      box.innerHTML = `<div class="muted">Chess.com username kiriting yoki <b>♟️ Erkin jonli taxta</b> rejimida istalgan toshni surib real-time Stockfish tahlilini ko'ring.</div>` +
+        `<div class="btns"><button data-act="freestart" class="primary">♟️ Erkin jonli taxtada boshlash</button></div>`;
+      return box.innerHTML;
+    }
+    if(S.v){ return (box.innerHTML = varInfoHtml()); }
+    const e = S.evals[S.idx];
+    const lesHtml = lessonCardHtml();
+    if(S.idx === 0){
+      const ttl = S.lesson ? S.lesson.title : (S.freeMode ? "Erkin jonli taxta" : "Boshlang'ich pozitsiya");
+      const sub = S.lesson
+        ? "Qadamba-qadam yurib ko'rish uchun <b>▶</b> (yoki <b>→</b>) tugmasini bosing, istalgan donani o'zingiz ham surib sinab ko'rishingiz mumkin."
+        : (S.freeMode
+          ? "Taxtada istalgan oq donani bosib yoki sudrab yuring — Stockfish har bir yurishingizni darhol tahlil qiladi."
+          : "Keyingi yurishga o'tish uchun <b>▶</b> (yoki klaviaturada <b>→</b>) tugmasini bosing, yoki yurishlar ro'yxatidan biror xatoni tanlang.");
+      box.innerHTML = `<div class="big">${esc(ttl)}</div><div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b></div>` +
+        lesHtml +
+        `<div class="exp-card what"><h3>📌 Boshlash uchun</h3><p>${sub}</p></div>` +
+        freeControlsHtml(e) + NOTE;
+      return box.innerHTML;
+    }
+    const i = S.idx - 1, m = S.moves[i], inf = S.info[i], e0 = S.evals[i];
+    const num = Math.floor(i/2) + 1, pre = m.color === "w" ? num + "." : num + "...";
+    let h = `<div class="big">${pre} ${esc(uzSan(m.san))}${tagHtml(inf)}</div>`;
+    h += `<div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b>`;
+    if(inf && inf.loss >= 8) h += ` · g'alaba ehtimoli <b style="color:#ff9e92">−${inf.loss.toFixed(0)}%</b>`;
+    h += `</div>` + lesHtml;
 
-  if(inf && inf.loss >= 8 && e0 && e){
-    const ex = explainStructured({fen0:S.fens[i], mv:m, color:m.color, e0, e1:e});
-    if(ex){
-      h += `<div class="exp-card what"><h3>📌 1. Nima bo'ldi?</h3><p>${esc(ex.whatDesc)}</p><p class="muted" style="font-size:13px">${esc(ex.evalShift)}</p></div>`;
-      h += `<div class="exp-card why"><h3>⚠️ 2. Nega bu xato? Raqib qanday jazolaydi?</h3>${ex.whyBody}${ex.whyPills}` +
-           (ex.hasThreat ? `<div><button class="act-btn threat" data-act="playthreat">▶ Raqib qanday jazolashini taxtada ko'rish</button></div>` : "") + `</div>`;
-      if(ex.hasBest){
-        h += `<div class="exp-card best"><h3>💡 3. Qanday yurish kerak edi?</h3>${ex.bestBody}${ex.bestPills}` +
-             `<div><button class="act-btn best" data-act="playbest">▶ To'g'ri yurishni taxtada ko'rish</button></div></div>`;
+    if(inf && inf.loss >= 8 && e0 && e){
+      const ex = explainStructured({fen0:S.fens[i], mv:m, color:m.color, e0, e1:e});
+      if(ex){
+        h += `<div class="exp-card what"><h3>📌 1. Nima bo'ldi?</h3><p>${esc(ex.whatDesc)}</p><p class="muted" style="font-size:13px">${esc(ex.evalShift)}</p></div>`;
+        h += `<div class="exp-card why"><h3>⚠️ 2. Nega bu xato? Raqib qanday jazolaydi?</h3>${ex.whyBody}${ex.whyPills}` +
+             (ex.hasThreat ? `<div><button class="act-btn threat" data-act="playthreat">▶ Raqib qanday jazolashini taxtada ko'rish</button></div>` : "") + `</div>`;
+        if(ex.hasBest){
+          h += `<div class="exp-card best"><h3>💡 3. Qanday yurish kerak edi?</h3>${ex.bestBody}${ex.bestPills}` +
+               `<div><button class="act-btn best" data-act="playbest">▶ To'g'ri yurishni taxtada ko'rish</button></div></div>`;
+        }
+      }
+    } else {
+      h += `<div class="exp-card what"><h3>📌 Nima bo'ldi?</h3><p>${esc(describeMoveUz(S.fens[i], m))}</p></div>`;
+      if(inf && inf.cls === "best"){
+        h += `<div class="exp-card best"><h3>★ Eng kuchli yurish</h3><p>Engine ham aynan shu yurishni tanlagan!</p></div>`;
+      } else if(e0 && e0.best && e0.best !== m.uci){
+        h += `<div class="exp-card best"><h3>💡 Yaxshi yurish</h3><p>Sizning yurishingiz yaxshi. Engine esa <b>${esc(describeMoveUz(S.fens[i], e0.best))}</b> variantini biroz kuchliroq deb topgan.</p>` +
+             `<div><button class="act-btn best" data-act="playbest">▶ Engine variantini taxtada ko'rish</button></div></div>`;
       }
     }
-  } else {
-    h += `<div class="exp-card what"><h3>📌 Nima bo'ldi?</h3><p>${esc(describeMoveUz(S.fens[i], m))}</p></div>`;
-    if(inf && inf.cls === "best"){
-      h += `<div class="exp-card best"><h3>★ Eng kuchli yurish</h3><p>Engine ham aynan shu yurishni tanlagan!</p></div>`;
-    } else if(e0 && e0.best && e0.best !== m.uci){
-      h += `<div class="exp-card best"><h3>💡 Yaxshi yurish</h3><p>Sizning yurishingiz yaxshi. Engine esa <b>${esc(describeMoveUz(S.fens[i], e0.best))}</b> variantini biroz kuchliroq deb topgan.</p>` +
-           `<div><button class="act-btn best" data-act="playbest">▶ Engine variantini taxtada ko'rish</button></div></div>`;
-    }
-  }
-  return (box.innerHTML = h + freeControlsHtml(e) + NOTE);
+    return (box.innerHTML = h + freeControlsHtml(e) + NOTE);
+  });
 }
 
 function varInfoHtml(){
@@ -2891,7 +3049,11 @@ function renderMoves(autoScroll){
   }
   if(autoScroll){
     const cur = box.querySelector("button.cur");
-    if(cur) cur.scrollIntoView({block:"nearest"});
+    if(cur){
+      const top = (cur.offsetTop || 0) - (box.offsetTop || 0);
+      const center = Math.max(0, ((box.clientHeight || 0) - (cur.clientHeight || 0)) / 2);
+      box.scrollTop = Math.max(0, top - center);
+    }
   }
 }
 
@@ -2913,8 +3075,10 @@ function renderGraph(){
 }
 
 function renderAll(autoScroll){
-  renderBoard(); renderEvalBar(); playerNames(); renderSummary();
-  renderMoveInfo(); renderMoves(autoScroll !== false); renderGraph();
+  preserveScroll(() => {
+    renderBoard(); renderEvalBar(); playerNames(); renderSummary();
+    renderMoveInfo(); renderMoves(autoScroll !== false); renderGraph();
+  });
 }
 function goto(i){
   if(!S.fens.length) return;
@@ -2923,7 +3087,9 @@ function goto(i){
   exitVar(true);
   S.warnMsg = "";
   S.idx = Math.max(0, Math.min(S.fens.length - 1, i));
-  renderBoard(); renderEvalBar(); renderMoveInfo(); renderMoves(true); renderGraph();
+  preserveScroll(() => {
+    renderBoard(); renderEvalBar(); renderMoveInfo(); renderMoves(true); renderGraph();
+  });
   if(S.freeMode && !S.evals[S.idx]) triggerLiveAnalysis();
 }
 function gotoNextMistake(dir){
@@ -3159,6 +3325,11 @@ async function analyzeVar(){
 
 /* ---------- Toshlarni bosish va sudrab yurish (Drag & Drop + Click + Dual-Turn Smart Move) ---------- */
 function sqFromPoint(clientX, clientY){
+  if(typeof document.elementFromPoint === "function"){
+    const hit = document.elementFromPoint(clientX, clientY);
+    const sqEl = hit && typeof hit.closest === "function" ? hit.closest(".sq[data-sq]") : null;
+    if(sqEl && sqEl.dataset && sqEl.dataset.sq) return sqEl.dataset.sq;
+  }
   const r = $("board").getBoundingClientRect();
   if(clientX < r.left || clientX >= r.right || clientY < r.top || clientY >= r.bottom) return null;
   const f = Math.min(7, Math.max(0, Math.floor((clientX - r.left) / (r.width / 8))));
@@ -3456,6 +3627,7 @@ function startFreeBoard(){
   if(S.engine) S.engine.stop();
   S.freeRun++;
   if(S.engine2) S.engine2.stop();
+  S.lesson = null;
   S.freeMode = true;
   S.game = {
     white:{username:"Oq (Jonli taxta)", rating:"", result:""},
@@ -3528,8 +3700,43 @@ async function ensureEngine(){
   S.engine = e;
 }
 
+async function analyzeLoadedPositions(run, depth, doneText, cacheOnDone){
+  let resolveBusy;
+  S.busy = new Promise(r => resolveBusy = r);
+  try{
+    await ensureEngine();
+    const n = S.fens.length;
+    while(run === S.run){
+      const i = nextAnalysisIndex();
+      if(i < 0) break;
+      const ev = await evalPos(S.fens[i], depth);
+      if(run !== S.run) break;
+      S.evals[i] = ev;
+      computeInfo();
+      const done = S.evals.filter(Boolean).length;
+      setProgress(done, n, `Analiz: ${done} / ${n} pozitsiya (depth ${depth})`);
+      renderEvalBar(); renderGraph(); renderMoves(false); playerNames(); renderSummary(); renderControls();
+      const affectsCur = !S.v && (i === S.idx || i === S.idx - 1);
+      if(affectsCur && !S.sel && !S.drag){
+        renderBoard();
+        renderMoveInfo();
+      }
+    }
+    if(run === S.run){
+      if(cacheOnDone) saveGameCache();
+      setProgress(1, 1, doneText || "Analiz tugadi ✓  (← → yoki ⚠️ xatolar tugmasi bilan ko'ring)");
+    }
+  }catch(e){
+    setMsg("Xato: " + e.message, true);
+    setProgress(0, 1, "Analiz to'xtadi");
+  }finally{
+    resolveBusy();
+  }
+}
+
 async function analyzeGame(g){
   S.freeMode = false;
+  S.lesson = null;
   S.freeRun++;
 updateModeButtons();
   const run = ++S.run;
@@ -3555,37 +3762,7 @@ updateModeButtons();
          " · natija: " + (g.white.result === "win" ? "1-0" : g.black.result === "win" ? "0-1" : "½-½"));
 
   const depth = +$("depth").value;
-  let resolveBusy;
-  S.busy = new Promise(r => resolveBusy = r);
-  try{
-    await ensureEngine();
-    const n = S.fens.length;
-    while(run === S.run){
-      const i = nextAnalysisIndex();
-      if(i < 0) break;
-      const ev = await evalPos(S.fens[i], depth);
-      if(run !== S.run) break;
-      S.evals[i] = ev;
-      computeInfo();
-      const done = S.evals.filter(Boolean).length;
-      setProgress(done, n, `Analiz: ${done} / ${n} pozitsiya (depth ${depth})`);
-      renderEvalBar(); renderGraph(); renderMoves(false); playerNames(); renderSummary(); renderControls();
-      const affectsCur = !S.v && (i === S.idx || i === S.idx - 1);
-      if(affectsCur && !S.sel && !S.drag){
-        renderBoard();
-        renderMoveInfo();
-      }
-    }
-    if(run === S.run){
-      saveGameCache();
-      setProgress(1, 1, "Analiz tugadi ✓  (← → yoki ⚠️ xatolar tugmasi bilan ko'ring)");
-    }
-  }catch(e){
-    setMsg("Xato: " + e.message, true);
-    setProgress(0, 1, "Analiz to'xtadi");
-  }finally{
-    resolveBusy();
-  }
+  await analyzeLoadedPositions(run, depth, "Analiz tugadi ✓  (← → yoki ⚠️ xatolar tugmasi bilan ko'ring)", true);
 }
 
 async function start(){
@@ -3608,10 +3785,534 @@ async function start(){
   }
 }
 
+/* ---------- O'zbek tilidagi Shaxmat Darsliklari va Kitoblar ---------- */
+const LESSONS = [
+  {
+    id:"scholar", lvl:"Boshlang'ich", cls:"",
+    title:"1. Bolalar mati (Tez mat va himoya)",
+    desc:"Eng mashhur 4-yurishli tuzoq: zaif f7 katagi nega xavfli va uni qanday to'sish kerak?",
+    white:"O'quvchi (Oq)", black:"Tuzoqqa tushuvchi (Qora)",
+    pgn:"1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#",
+    notes:[
+      "Debyutda shoh oldidagi f7 (oqda f2) piyodasi eng zaif nuqta — uni faqat shoh himoya qiladi. Oldinga ▶ bosing.",
+      "1. e4 — Oq markazni egallaydi hamda oq katakli fil (f1) va farzin (d1) uchun diagonal yo'l ochadi.",
+      "1... e5 — Qora ham markaziy katakni egallaydi, biroq f7 katagini zaif qoldiradigan kombinatsiyalarga hushyor bo'lish kerak.",
+      "2. Bc4 — Fil f7 zaif nuqtasini nishonga oladi. Bu debyutdagi eng keskin hujum yo'nalishlaridan biridir.",
+      "2... Nc6 — Ot markazga rivojlanadi va e5 ni himoya qiladi, lekin h5 katagini nazorat qilmaydi.",
+      "3. Qh5 — Farzin f7 ga (Bc4 bilan birga) hamda e5 ga qo'shaloq tahdid solmoqda. To'g'ri javob: 3... g6! yoki 3... Qe7!",
+      "3... Nf6?? — Qo'pol xato! Qora farzinni haydayman deb f7 katagini unutdi (agar 3... g6! bo'lganda f7 himoyalanar edi).",
+      "4. Qxf7# — Mat! Bc4 fili farzinni himoya qilgani uchun qora shoh ura olmaydi. Xulosa: debyutda f7/f2 ni doim tekshiring!"
+    ]
+  },
+  {
+    id:"italian", lvl:"Boshlang'ich", cls:"",
+    title:"2. Markaz nazorati — Italiya partiyasi",
+    desc:"Debyutning 3 oltin qoidasi: markazni egallash, yengil donalarni chiqarish va shohni xavfsizlantirish.",
+    white:"Ustoz (Italiya usuli)", black:"Himoyachi",
+    pgn:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Bd2 Bxd2+ 8. Nbxd2 d5",
+    notes:[
+      "Debyutda 3 asosiy tamoyil bor: 1) Markazni (e4,d4,e5,d5) egallash, 2) Ot va fillarni erta rivojlantirish, 3) Rokirovka qilish.",
+      "1. e4 — Oq e4 bilan markazga chiqib, d5 va f5 kataklarini nazoratga oladi.",
+      "1... e5 — Simmetrik javob: qora markazda teng kurash boshlaydi.",
+      "2. Nf3 — Ot e5 piyodasiga hujum qilib, tempi bilan markazga rivojlanadi.",
+      "2... Nc6 — Qora ot markaziy e5 piyodasini ishonchli himoya qiladi.",
+      "3. Bc4 — Italiya partiyasi! Fil faol diagonalga chiqib f7 ga qaraydi va qisqa rokirovkaga yo'l ochadi.",
+      "3... Bc5 — Qora ham f2 ga qarab faol fil rivojlantiradi.",
+      "4. c3 — Oq c3 yurishi bilan d4 da kuchli piyoda markazini qurishga tayyorlanmoqda.",
+      "4... Nf6 — Qora qanotni rivojlantirib e4 ga bosim o'tkazadi va o'zi ham O-O ga tayyorlanadi.",
+      "5. d4 — Markaziy zarba! Oq ham tempi bilan filga hujum qiladi, ham markazni ochadi.",
+      "5... exd4 — Qora markazda taranglikni yechib oladi.",
+      "6. cxd4 — Oq d4 va e4 da ideal piyoda juftligiga ega bo'ldi!",
+      "6... Bb4+ — Qora fil shoh berib tempo yutadi, aks holda d5 bilan urilardi.",
+      "7. Bd2 — Oq fil bilan yopib, qora faol filni almashtirishni taklif qiladi.",
+      "7... Bxd2+ — Fillar almashinuvi markaziy kurashni davom ettiradi.",
+      "8. Nbxd2 — Oq b1 otini rivojlantirib qayta uradi va piyodalar tizimini buzmaydi.",
+      "8... d5! — Muhim qarshi zarba! Qora markazda qarshi hujum qilib to'liq teng o'yinga erishadi."
+    ]
+  },
+  {
+    id:"fork", lvl:"Boshlang'ich", cls:"",
+    title:"3. Ikki yoqlama zarba — Sanchqi (Vilka)",
+    desc:"Qovurilgan jigar hujumi orqali bir vaqtning o'zida ikki nishonga (shoh va dona) zarba berish san'ati.",
+    white:"Hujumchi", black:"Qora",
+    pgn:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7 7. Qf3+ Ke6 8. Nc3 Nb4 9. Qe4 c6 10. a3 Na6 11. d4",
+    notes:[
+      "Sanchqi (vilka) — bir dona bilan raqibning ikki muhim donasiga bir vaqtda hujum qilish usuli. Oldinga yuring.",
+      "1. e4 — Ochiq o'yin boshlanishi.",
+      "1... e5 — Qora markazda javob qaytaradi.",
+      "2. Nf3 — Ot markazga chiqadi va e5 ni nishonga oladi.",
+      "2... Nc6 — Qora e5 ni himoya qiladi.",
+      "3. Bc4 — Fil f7 ga yo'naladi.",
+      "3... Nf6 — Ikki ot himoyasi — faol rivojlanish.",
+      "4. Ng5 — Hujum! Ot ham f7 ga ikkinchi hujumchi bo'lib qo'shildi (Bc4 + Ng5).",
+      "4... d5 — Yagona to'g'ri mudofaa: Bc4 diagonalini kesish.",
+      "5. exd5 — Oq markaz piyodasini uradi (5... Na5 to'g'ri edi).",
+      "5... Nxd5? — Xato! Qora e5/d5 ni ot bilan urib mashhur qurbonlikka yo'l ochdi.",
+      "6. Nxf7! — Qurbonlik! Oq f7 dagi zaif nuqtani yorib, shoh va farzin/turaga bosim boshlaydi.",
+      "6... Kxf7 — Qora shoh otni urishga majbur.",
+      "7. Qf3+! — Ikki yoqlama zarba (vilka)! Farzin f7 dagi shohga shoh berib, ayni paytda d5 otiga hujum qilmoqda.",
+      "7... Ke6 — Qora shoh d5 otini himoya qilib ushlab turish uchun markazga chiqishga majbur.",
+      "8. Nc3 — Oq d5 otiga uchinchi hujumchini (Bc4 + Qf3 + Nc3) keltiradi!",
+      "8... Nb4 — Qora ham o'z navbatida c2 katagiga ot sanchqisi (Nxc2+) tahdidi bilan qarshi hujum qiladi!",
+      "9. Qe4! — Oq c2 katagini ham, d5 bosimini ham bir yurishda nazoratga oladi.",
+      "9... c6 — Qora d5 otini piyoda bilan mustahkamlashga urinadi.",
+      "10. a3 — Chetdagi otni haydab chiqarish.",
+      "10... Na6 — Ot chetga chekinishga majbur.",
+      "11. d4! — Markazni ochish: e6 da ochiq qolgan shohga qarshi hal qiluvchi hujum boshlanadi!"
+    ]
+  },
+  {
+    id:"legal", lvl:"Boshlang'ich", cls:"",
+    title:"4. Legal mati — Bog'lash (Svyazka) dan chiqish",
+    desc:"Ba'zida bog'langan ot himoyasiz tuyuladi, lekin shohga mat tahdidi farzin qurbonini ham oqlaydi!",
+    white:"Kermur de Legal", black:"Sen-Bri",
+    pgn:"1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#",
+    notes:[
+      "1750-yilda Parijda o'ynalgan tarixiy partiya: nisbiy bog'lash (pin) qachon haqiqiy emasligini ko'rsatadi.",
+      "1. e4 — Oq markaziy yurishi.",
+      "1... e5 — Qora javobi.",
+      "2. Nf3 — Ot e5 ga hujum qiladi.",
+      "2... d6 — Filidor himoyasi: e5 piyoda bilan himoyalanadi.",
+      "3. Bc4 — Fil f7 katagini nishonga oladi.",
+      "3... Bg4 — Qora fil f3 otini d1 farziniga bog'lab (svyazka) qo'yadi.",
+      "4. Nc3 — Ikkinchi ot ham markazga chiqadi, e4 va d5 ga qaraydi.",
+      "4... g6? — Qora rivojlanishni sekinlatdi va oqning taktika zarbasini payqamadi (4... Nc6 xavfsizroq edi).",
+      "5. Nxe5!! — Ajoyib farzin qurboni! Bog'langan ot baribir uradi, chunki f7 zaif!",
+      "5... Bxd1? — Qora ochko'zlik bilan farzinni uradi (5... dxe5 6. Qxg4 dan so'ng oq atigi 1 piyoda yutar edi).",
+      "6. Bxf7+! — Hal qiluvchi zarba: e5 ot filni himoya qiladi, shoh faqat e7 ga qochishi mumkin!",
+      "6... Ke7 — Yagona yurish (d7 va f7 ni e5 ot ushlab turibdi).",
+      "7. Nd5# — Go'zal ot va fil mati! Ikki ot va bir fil bilan markazdagi shohga sof mat."
+    ]
+  },
+  {
+    id:"elephant", lvl:"O'rta", cls:"mid",
+    title:"5. Fil tuzog'i (Farzin gambiti taktikasi)",
+    desc:"Farzin gambitida beparvolik bilan piyoda yutishga urinish qanday jiddiy taktik zarbaga olib keladi?",
+    white:"Oq", black:"Qora",
+    pgn:"1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Nbd7 5. cxd5 exd5 6. Nxd5 Nxd5 7. Bxd8 Bb4+ 8. Qd2 Bxd2+ 9. Kxd2 Kxd8",
+    notes:[
+      "Farzin gambiti rad etilgan tuzilmada juda ko'p uchraydigan mashhur 'Fil tuzog'i'ni ko'rib chiqamiz.",
+      "1. d4 — Yopiq debyut boshlanishi.",
+      "1... d5 — Qora markazda qarshilik ko'rsatadi.",
+      "2. c4 — Farzin gambiti: qora markaz piyodasini yon tomondan bosimga olish.",
+      "2... e6 — Qora d5 ni himoya qilib, c8 fil yo'lini bir oz berkitib qo'yadi.",
+      "3. Nc3 — d5 ga bosimni oshirish.",
+      "3... Nf6 — Ot rivojlanib d5 ni qo'riqlaydi.",
+      "4. Bg5 — Fil f6 otini d8 farziniga bog'lab (pin), d5 ga bosim qo'shadi.",
+      "4... Nbd7 — Qora tuzoq qo'ymoqdami? Endi c4, Nc3 — ikki hujumchi, e6, Nf6 — ikki himoyachi bor.",
+      "5. cxd5 — Oq markazda almashtiradi.",
+      "5... exd5 — Qora qaytaradi. Oq ko'ziga d5 piyodasi tekin ko'rinadi, chunki f6 ot bog'langan!",
+      "6. Nxd5?? — Tuzoqqa tushish! Oq 'ot bog'langan, urolmaydi' deb o'yladi...",
+      "6... Nxd5!! — Farzin qurboni bilan bog'lashni buzish!",
+      "7. Bxd8 — Oq xursand bo'lib farzinni oladi...",
+      "7... Bb4+! — Kutilmagan shoh! Oq shohni yopishga faqat farzin qoldi.",
+      "8. Qd2 — Oq farzin bilan to'sishga majbur.",
+      "8... Bxd2+ — Fil farzinni urib shoh beradi.",
+      "9. Kxd2 — Shoh filni uradi...",
+      "9... Kxd8 — Natijada qora d8 filni qaytarib olib, naqd bir ortiqcha ot bilan g'alabaga erishdi!"
+    ]
+  },
+  {
+    id:"greekgift", lvl:"O'rta", cls:"mid",
+    title:"6. Yunoncha sovg'a — Bxh7+ fil qurboni",
+    desc:"Rokirovka qilgan shohga qarshi eng klassik hujum usuli: Bxh7+ qurboni qachon ishlaydi?",
+    white:"Hujumchi", black:"Himoyachi",
+    pgn:"1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Bd3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. O-O O-O 8. dxc5 Bxc5 9. e4 dxe4 10. Nxe4 Nxe4 11. Bxe4 Qc7 12. Bxh7+ Kxh7 13. Ng5+ Kg8 14. Qh5",
+    notes:[
+      "Yunoncha sovg'a (Bxh7+) ishlashi uchun 3 shart kerak: f6 da himoyachi ot bo'lmasligi, g5 ga Ng5+ sakray olish va Qh5 qo'shila olishi.",
+      "1. d4 — Kolle tizimi boshlanishi.",
+      "1... d5 — Markaziy simmetriya.",
+      "2. Nf3 — Ot e5 va d4 kataklarini nazorat qiladi.",
+      "2... Nf6 — Qora ham e4 va d5 ga qaraydi.",
+      "3. e3 — d4 ni mustahkamlab f1 filga yo'l ochish.",
+      "3... e6 — Qora ham mustahkam tuzilma quradi.",
+      "4. Bd3 — Fil h7 katagi yo'nalishiga tayyor turadi.",
+      "4... c5 — Qora markazga bosim boshlaydi.",
+      "5. c3 — Oq mustahkam zanjir quradi.",
+      "5... Nc6 — Ot markazga chiqadi.",
+      "6. Nbd2 — e4 surishini tayyorlash.",
+      "6... Bd6 — Qora fil ham faol diagonalga chiqadi.",
+      "7. O-O — Oq shoh xavfsiz joyda.",
+      "7... O-O — Qora ham rokirovka qiladi.",
+      "8. dxc5 — e4 ni tayyorlash uchun markazni ochish.",
+      "8... Bxc5 — Qora fil temp yo'qotib qayta uradi.",
+      "9. e4 — Oq markazda bo'shliq ochadi!",
+      "9... dxe4 — Piyoda almashinuvi.",
+      "10. Nxe4 — Ot markazga sakraydi.",
+      "10... Nxe4 — Diqqat! Endi f6 da h7 ni qo'riqlovchi ot yo'q!",
+      "11. Bxe4 — Fil e4-h7 diagonalini to'liq nazoratga oladi.",
+      "11... Qc7? — Katta xato! Farzin d8 dan ketdi — endi g5 katagini ham hech kim qo'riqlamaydi!",
+      "12. Bxh7+!! — Yunoncha sovg'a (Greek Gift) fil qurboni!",
+      "12... Kxh7 — Shoh filni olishga majbur.",
+      "13. Ng5+! — Ot temp bilan shoh beradi (agar 13... Kg6 bo'lsa 14. Qd3+ f5 15. Qh3 hal qiladi).",
+      "13... Kg8 — Shoh orqaga qaytadi.",
+      "14. Qh5! — Hal qiluvchi hujum: Qh7# / Qxf7+ mat tahdididan qutulishning iloji yo'q!"
+    ]
+  },
+  {
+    id:"opposition", lvl:"Yuqori", cls:"pro",
+    title:"7. Piyoda endshpili: Opozitsiya siri",
+    desc:"Shoxni piyodadan oldinga o'tkazish va to'g'ri opozitsiya orqali piyodani farzinga chiqarish qonuni.",
+    white:"Oq (Endshpil)", black:"Qora (Endshpil)",
+    pgn:'[SetUp "1"]\n[FEN "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1"]\n\n1. Ke4 Kd6 2. Kf5 Ke7 3. Ke5 Kd7 4. Kf6 Ke8 5. Ke6 Kd8 6. e4 Ke8 7. e5 Kd8 8. Kf7 Kd7 9. e6+ Kd8 10. e7+ Kd7 11. e8=Q+',
+    notes:[
+      "Piyoda endshpilida oltin qoida: shox doim piyodadan OLDINDA yurishi va qarama-qarshi turish (opozitsiya) bilan yo'l ochishi kerak.",
+      "1. Ke4! — Opozitsiya! Ikki shoh orasida 1 katak (e5) qoldi va yurish navbati qorada — demak oq ustun!",
+      "1... Kd6 — Qora chekinishga majbur, e5 yoki f5 ga yo'l ochiladi.",
+      "2. Kf5! — Oq shoh bo'sh qolgan o'ng qanotdan oldinga o'tadi.",
+      "2... Ke7 — Qora yo'lni qayta to'sishga harakat qiladi.",
+      "3. Ke5! — Yana to'g'ri opozitsiya! Har safar qora bir chetga suriladi.",
+      "3... Kd7 — Qora qanot bo'shatishga majbur.",
+      "4. Kf6! — 6-qatordagi kalit kataklarga kirib borish!",
+      "4... Ke8 — Qora e8 ga tushadi.",
+      "5. Ke6! — 6-qator opozitsiyasi! Endi d7/e7/f7 — barchasi oq shoh qo'lida, g'alaba kafolatlangan!",
+      "5... Kd8 — Qora d8 ga suriladi.",
+      "6. e4 — Shoh yo'lni ochib bergach, endi piyodani surish mumkin!",
+      "6... Ke8 — Qora kutishga majbur.",
+      "7. e5 — Piyoda xotirjam oldinga boradi.",
+      "7... Kd8 — Qora oxirgi urinishni qiladi.",
+      "8. Kf7! — Shoh to'g'ridan-to'g'ri e8 chiqish katagini nazoratga oladi.",
+      "8... Kd7 — Qora to'xtata olmaydi.",
+      "9. e6+ — Shoh bilan oldinga.",
+      "9... Kd8 — Oxirgi chekinish.",
+      "10. e7+ — Yana bir qadam qoldi.",
+      "10... Kd7 — Yagona katak.",
+      "11. e8=Q+ — Piyoda farzinga aylandi, endshpil oson g'alaba bilan yakunlanadi!"
+    ]
+  },
+  {
+    id:"opera", lvl:"Yuqori", cls:"pro",
+    title:"8. Opera partiyasi — Pol Morfi durdonasi",
+    desc:"1858-yil Parijda: tez rivojlanish, markaziy ustunlik va ochiq chiziqlardan foydalanish bo'yicha eng mashhur saboq.",
+    white:"Pol Morfi", black:"Gertsog & Graf",
+    pgn:"1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8#",
+    notes:[
+      "1858-yil Parij operasida Pol Morfi tomonidan o'ynalgan shox asar: barcha donalarni tezkor o'yinga kiritish namunasini ko'ring.",
+      "1. e4 — Oq markazni egallaydi.",
+      "1... e5 — Qora markazda javob qaytaradi.",
+      "2. Nf3 — Tempi bilan hujum.",
+      "2... d6 — Filidor himoyasi (biroz passiv).",
+      "3. d4 — Morfi darhol markazni yoradi!",
+      "3... Bg4 — Fil otni bog'laydi.",
+      "4. dxe5 — Markaziy piyodalar almashinuvi.",
+      "4... Bxf3 — Qora rivojlangan otini filga beradi (4... dxe5 bo'lganda f8 fil yopiq qolardi).",
+      "5. Qxf3 — Farzin tempo bilan rivojlanadi va f7 ga ko'z tikadi.",
+      "5... dxe5 — Markaz teng, lekin oqda rivojlanish ustunligi bor.",
+      "6. Bc4 — Ikkinchi zarba: f7 ga qaratilgan kuchli batareya.",
+      "6... Nf6 — Qora b7 ni emas, e4/mat xavfini yopadi.",
+      "7. Qb3 — Ikki yoqlama zarba: ham f7, ham b7 katagiga hujum!",
+      "7... Qe7 — Qora ikkala katakni noqulay tarzda himoya qiladi (f8 fili qamalib qoldi).",
+      "8. Nc3 — Rivojlanish! Morfi oddiy b7 piyodasidan ko'ra donalar faolligini ustun qo'yadi.",
+      "8... c6 — b7 ni to'sish.",
+      "9. Bg5 — Hamma donalar ishda! Qora shoh hali ham markazda.",
+      "9... b5? — Qora filni quvib vaqt yutmoqchi, lekin bu markazni yanada zaiflashtiradi.",
+      "10. Nxb5!! — Ajoyib qurbonlik! Oq himoya devorini yorib, shohni ochiqda qoldiradi.",
+      "10... cxb5 — Otni olishga majbur.",
+      "11. Bxb5+ — Shoh berish bilan d7 otini ham bog'laydi!",
+      "11... Nbd7 — Yagona yopish.",
+      "12. O-O-O! — Uzun rokirovka bilan tura ham darhol d-ustuniga zarba tayyorlaydi.",
+      "12... Rd8 — Qora d7 ni qo'llab-quvvatlaydi.",
+      "13. Rxd7!! — Chiroyli tura qurboni: asosiy himoyachilarni yo'q qilish!",
+      "13... Rxd7 — Majburiy javob.",
+      "14. Rd1 — Zaxira tura ham d-ustuniga kiradi — barcha oq donalar hujumda!",
+      "14... Qe6 — Qora bog'lashdan qochib farzin almashishga urinadi.",
+      "15. Bxd7+ — Fil bilan shoh berib, farzin almashinuviga yo'l bermaydi.",
+      "15... Nxd7 — Qora ot bilan oladi.",
+      "16. Qb8+!! — Tarixdagi eng mashhur farzin qurboni! Shohni jalb qilish (deflection).",
+      "16... Nxb8 — Ot farzinni olishga majbur, d8 katagini bo'shatadi.",
+      "17. Rd8# — Sof tura mati! Qora g8/h8 donalari o'yinga kirmasdan o'yin tugadi."
+    ]
+  }
+];
+
+const BOOKS = [
+  {
+    id:"64xona",
+    author:"Mamajon Muhitdinov (1975)",
+    title:"64 xona – 32 dona",
+    desc:"O'zbek shaxmatining ustoz murabbiyi Mamajon Muhitdinovning klassik kitobi asosida shaxmat tarixi, donalar harakati va taktik usullar qo'llanmasi.",
+    chapters:[
+      {
+        title:"1-bob. Shaxmat taxtasi va donalar olami",
+        text:"Shaxmat taxtasi 64 ta oq va qora katakdan iborat. Har bir o'yinchi 16 tadan dona — 1 shoh, 1 farzin, 2 tura, 2 fil, 2 ot va 8 piyoda bilan jangga kiradi. Donaning kuchi nafaqat uning moddiy qiymatida (piyoda=1, ot/fil=3, tura=5, farzin=9), balki taxtadagi faolligi va markazni nazorat qilishida ko'rinadi."
+      },
+      {
+        title:"2-bob. O'yin boshlanishi (Debyut) oltin qoidalari",
+        text:"Mamajon Muhitdinov ta'kidlaganidek, debyutda vaqtdan yutqazmaslik eng muhim qoida: 1) Markaziy piyodalarni (e4, d4) oldinga suring; 2) Avval ot va fillarni markaz tomon chiqaring; 3) Bir xil donani sababsiz ikki marta yurmang; 4) Shohni vaqtida rokirovka orqali xavfsiz joyga oling; 5) Farzinni juda erta jangga tashlamang."
+      },
+      {
+        title:"3-bob. Kombinatsiya va taktika elementlari",
+        text:"Shaxmatda g'alabani ko'pincha taktik zarbalar hal qiladi: Sanchqi (vilka), Bog'lash (svyazka), Ochiq hujum (otkritiy shax) va Chalg'itish. Har yurish oldidan 'Raqibning oxirgi yurishi menga qanday tahdid soldi?' va 'Menda shoh, urish yoki kuchli hujum bormi?' deb so'rash odatini shakllantiring."
+      }
+    ],
+    links:[
+      {label:"🎓 ZiyoNET Kutubxonasi", url:"https://ziyonet.uz/"},
+      {label:"🏛️ Unilibrary.uz (Milliy baza)", url:"https://unilibrary.uz/"}
+    ]
+  },
+  {
+    id:"maktab",
+    author:"Mamajon Muhitdinov (Sharq, 2007)",
+    title:"Shaxmat o'ynashni o'rganamiz (Maktab qo'llanmasi)",
+    desc:"Shaxmatni endi boshlagan o'quvchilar va razryadchilar uchun qadamba-qadam mashqlar, mat qo'yish usullari va asosiy qoidalar.",
+    chapters:[
+      {
+        title:"1-bob. Piyoda tarkibi va zaif kataklar",
+        text:"Orqaga qaytmaydigan yagona dona — piyoda. Shu sababli har bir piyoda yurishi taxta tuzilmasini abadiy o'zgartiradi. Ikkilangan piyodalar, yakkalangan piyoda (izolyator) va qoloq piyodalar endshpilda zaif nishonga aylanadi."
+      },
+      {
+        title:"2-bob. Oddiy matlar va kombinatsiyalar",
+        text:"Farzin va shoh bilan mat qilish, ikki tura bilan chiziqli mat ('narvoncha mati') hamda bitta tura bilan mat qilish texnikasini yoddan bilish shart. Mat qo'yishda raqib shohining chekinish kataklarini bitta-bitta kesib borish tamoyili ishlaydi."
+      },
+      {
+        title:"3-bob. Taktik ko'nikmalarni charxlash",
+        text:"Kuniga kamida 15 daqiqa oddiy 1-2 yurishli mat masalalarini yechish o'yinchining ko'rish doirasini keskin kengaytiradi. Bizning saytdagi 'Darsliklar' bo'limidagi Legal mati va Yunoncha sovg'a partiyalarini takrorlang."
+      }
+    ],
+    links:[
+      {label:"📚 Uzchess.uz akademiyasi", url:"https://uzchess.uz/"},
+      {label:"🎓 ZiyoNET Portali", url:"https://ziyonet.uz/"}
+    ]
+  },
+  {
+    id:"primqulov",
+    author:"Mahmud Primqulov",
+    title:"Shaxmat olami (Strategiya va amaliyot)",
+    desc:"Mittelshpil rejalari, pozitsion o'yin asoslari, ochiq chiziqlar uchun kurash va kuchli kataklarni egallash bo'yicha o'zbek tilidagi qo'llanma.",
+    chapters:[
+      {
+        title:"1-bob. Pozitsion reja tuzish",
+        text:"Agar taxtada tezkor taktik zarba bo'lmasa, reja tuzing: eng passiv turgan donangizni toping va uni faolroq katakka ko'chiring. Turalar uchun ochiq yoki yarim ochiq ustunlarni egallang, otlar uchun markazda mustahkam tayanch nuqtasi (forpost) toping."
+      },
+      {
+        title:"2-bob. Oq va qora kataklar strategiyasi",
+        text:"Fillardan biri almashib ketgandan keyin bo'sh qolgan rangdagi kataklar zaiflashadi. Agar sizda faqat oq katakli fil qolsa, piyodalaringizni imkon qadar qora kataklarga qo'ying — shunda filingiz yo'li ochiq bo'ladi."
+      },
+      {
+        title:"3-bob. O'z o'yinlaringizni tahlil qilish",
+        text:"Xatolarni tuzatishning eng tez yo'li — har bir o'ynagan partiyangizni dvijoksiz (o'z fikringiz bilan), so'ng Stockfish yordamida ko'rib chiqishdir. '⚠️ Faqat xatolar' filtri sizga qayerda ustunlikni boy berganingizni darhol ko'rsatadi."
+      }
+    ],
+    links:[
+      {label:"📖 Kitobxon.com (Shaxmat olami)", url:"https://kitobxon.com/"},
+      {label:"🌐 Lichess O'rganish bo'limi", url:"https://lichess.org/learn"}
+    ]
+  },
+  {
+    id:"fide",
+    author:"Xalqaro Shaxmat Federatsiyasi (FIDE)",
+    title:"FIDE Shaxmat Qoidalari (Qisqa qo'llanma)",
+    desc:"Rokirovka shartlari, o'tishda urish (en passant), piyoda aylanishi, durang turlari (pat, 3 marta takrorlanish, 50 yurish qoidasi).",
+    chapters:[
+      {
+        title:"1-bob. Maxsus yurishlar: Rokirovka va En Passant",
+        text:"Rokirovka quyidagi hollarda MUMKIN EMAS: shoh yoki o'sha tura ilgari yurgan bo'lsa; shoh ayni damda shoh ostida (check) bo'lsa; shoh o'tadigan yoki tushadigan katak raqib hujumida bo'lsa. En passant (yo'lda urish): raqib piyodasi birinchi yurishda 2 katak sakrab sizning piyodangiz yoniga tushsa, faqat DARHOL keyingi yurishda uni urib olishingiz mumkin."
+      },
+      {
+        title:"2-bob. Durang qachon qayd etiladi?",
+        text:"1) Pat — yurish navbati kelgan tomonda shoh ostida bo'lmasdan qonuniy yurish qolmasa; 2) Pozitsiyaning aynan bir xil tarzda 3 marta takrorlanishi; 3) Ketma-ket 50 yurishda na piyoda yursa, na dona urilsa; 4) Mat qo'yish uchun yetarli material qolmasa (masalan, faqat bitta ot yoki bitta fil)."
+      }
+    ],
+    links:[
+      {label:"♟️ Lichess Amaliyot", url:"https://lichess.org/practice"},
+      {label:"📚 Uzchess.uz", url:"https://uzchess.uz/"}
+    ]
+  },
+  {
+    id:"grandmasters",
+    author:"O'zbekiston Shaxmat Maktabi",
+    title:"O'zbek chempionlari tajribasi",
+    desc:"Rustam Qosimjonov (17-jahon chempioni), Nodirbek Abdusattorov va Javohir Sindarov partiyalaridan amaliy saboqlar.",
+    chapters:[
+      {
+        title:"1-bob. Temur va Bobur yurtidan jahon shoxsupasigacha",
+        text:"O'zbekiston shaxmati jahon miqyosida ulkan an'anaga ega: 2004-yilda Rustam Qosimjonov FIDE jahon chempioni bo'lgan bo'lsa, 2021-yilda Nodirbek Abdusattorov rapid bo'yicha eng yosh jahon chempioni unvonini qo'lga kiritdi va O'zbekiston terma jamoasi 2022-yilgi Jahon Shaxmat Olimpiadasida oltin medal oldi."
+      },
+      {
+        title:"2-bob. O'zbek grossmeysterlaridan 3 asosiy maslahat",
+        text:"1) Vaqt nazoratini boshqaring — oddiy pozitsiyalarda uzoq o'ylab qolib seytnotga tushmang; 2) Hisob-kitob intizomi: har bir nomzod yurishga raqibning eng kuchli javobini birinchi bo'lib tekshiring; 3) Endshpil texnikasini oshiring — ko'pgina g'alabalar aynan 40-yurishdan keyin qo'lga kiritiladi."
+      }
+    ],
+    links:[
+      {label:"🏆 Uzchess.uz", url:"https://uzchess.uz/"},
+      {label:"🏛️ Unilibrary.uz", url:"https://unilibrary.uz/"}
+    ]
+  }
+];
+
+function openLearn(tab){
+  if(tab) S.learnTab = tab;
+  S.openBook = null;
+  const m = $("learnModal");
+  if(m) m.classList.add("open");
+  renderLearnModal();
+}
+function closeLearn(){
+  const m = $("learnModal");
+  if(m) m.classList.remove("open");
+}
+function renderLearnModal(){
+  const tl = $("tabLessons"), tb = $("tabBooks"), body = $("learnBody");
+  if(!body) return;
+  if(tl) tl.classList.toggle("active", S.learnTab === "lessons");
+  if(tb) tb.classList.toggle("active", S.learnTab === "books");
+  if(S.learnTab === "lessons"){
+    let h = `<div class="learn-grid">`;
+    LESSONS.forEach(l => {
+      h += `<div class="learn-card">` +
+        `<span class="lvl-tag ${l.cls}">${esc(l.lvl)}</span>` +
+        `<h3>${esc(l.title)}</h3>` +
+        `<p>${esc(l.desc)}</p>` +
+        `<button class="primary" data-lesson="${esc(l.id)}">▶ Taxtada o'rganish</button>` +
+      `</div>`;
+    });
+    h += `</div>`;
+    body.innerHTML = h;
+    return;
+  }
+  if(S.openBook){
+    const bk = BOOKS.find(b => b.id === S.openBook);
+    if(bk){
+      let h = `<div class="book-reader">` +
+        `<div class="btns" style="margin:0 0 12px">` +
+          `<button data-backbook="1">← Kitoblar ro'yxatiga</button>` +
+          `<button class="primary" data-dlbook="${esc(bk.id)}">⬇️ Oflayn yuklab olish (.html)</button>` +
+        `</div>` +
+        `<h3>${esc(bk.title)}</h3>` +
+        `<div class="muted" style="font-size:13px;margin-bottom:10px">${esc(bk.author)}</div>`;
+      bk.chapters.forEach(ch => {
+        h += `<h4>${esc(ch.title)}</h4><p>${esc(ch.text)}</p>`;
+      });
+      if(bk.links && bk.links.length){
+        h += `<div class="ext-libs"><div><b>🌐 Internetdagi o'zbekcha manbalar va kutubxonalar:</b></div>`;
+        bk.links.forEach(lk => {
+          h += `<a href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer">${esc(lk.label)} ↗</a>`;
+        });
+        h += `</div>`;
+      }
+      h += `</div>`;
+      body.innerHTML = h;
+      return;
+    }
+    S.openBook = null;
+  }
+  let h = `<div class="learn-grid">`;
+  BOOKS.forEach(b => {
+    h += `<div class="learn-card">` +
+      `<span class="lvl-tag mid">${esc(b.author)}</span>` +
+      `<h3>${esc(b.title)}</h3>` +
+      `<p>${esc(b.desc)}</p>` +
+      `<div class="btns" style="margin-top:4px">` +
+        `<button class="primary" data-openbook="${esc(b.id)}">📖 Kitobni o'qish</button>` +
+        `<button data-dlbook="${esc(b.id)}">⬇️ Yuklash</button>` +
+      `</div>` +
+    `</div>`;
+  });
+  h += `</div>` +
+    `<div class="ext-libs"><div><b>🌐 Qo'shimcha bepul o'zbek tilidagi shaxmat kutubxonalari:</b></div>` +
+    `<a href="https://ziyonet.uz/" target="_blank" rel="noopener noreferrer">ZiyoNET Kutubxonasi ↗</a>` +
+    `<a href="https://unilibrary.uz/" target="_blank" rel="noopener noreferrer">Unilibrary.uz ↗</a>` +
+    `<a href="https://kitobxon.com/" target="_blank" rel="noopener noreferrer">Kitobxon.com ↗</a>` +
+    `<a href="https://uzchess.uz/" target="_blank" rel="noopener noreferrer">Uzchess.uz ↗</a></div>`;
+  body.innerHTML = h;
+}
+async function loadLesson(id){
+  const les = LESSONS.find(l => l.id === id);
+  if(!les) return;
+  stopAutoDemo();
+  closePromoModal();
+  exitVar(true);
+  const run = ++S.run;
+  if(S.engine) S.engine.stop();
+  S.freeMode = false;
+  S.freeRun++;
+  if(S.engine2) S.engine2.stop();
+  await S.busy;
+  if(run !== S.run) return;
+  let parsed;
+  try{ parsed = parseGame({pgn:les.pgn}); }catch(e){ setMsg(e.message, true); return; }
+  S.lesson = les;
+  S.game = {
+    white:{username:les.white || "Oq (Darslik)", rating:"", result:""},
+    black:{username:les.black || "Qora (Darslik)", rating:"", result:""},
+    time_class:"darslik", rules:"chess", pgn:les.pgn
+  };
+  S.fens = parsed.fens;
+  S.moves = parsed.moves;
+  S.evals = new Array(S.fens.length).fill(null);
+  S.info = [];
+  S.idx = les.startIdx != null ? Math.min(les.startIdx, S.moves.length) : 0;
+  S.flipped = !!les.flipped;
+  S.sel = null;
+  S.warnMsg = "";
+  S.onlyErrors = false;
+  $("gameSel").disabled = true;
+  updateModeButtons();
+  closeLearn();
+  renderAll(true);
+  setMsg("🎓 Darslik yuklandi: " + les.title + " — ▶ tugmasi bilan qadamba-qadam o'rganing.");
+  const depth = +$("depth").value;
+  await analyzeLoadedPositions(run, depth, "Darslik tahlili tayyor ✓", false);
+}
+function openBookReader(id){
+  S.learnTab = "books";
+  S.openBook = id;
+  renderLearnModal();
+}
+function buildBookHtml(bk){
+  const chaps = bk.chapters.map(c => `<h2>${esc(c.title)}</h2><p>${esc(c.text)}</p>`).join("\n");
+  const refs = (bk.links || []).map(l => `<li><a href="${esc(l.url)}">${esc(l.label)} (${esc(l.url)})</a></li>`).join("");
+  return `<!doctype html>\n<html lang="uz">\n<head>\n<meta charset="utf-8">\n<title>${esc(bk.title)}</title>\n` +
+    `<style>body{font-family:Georgia,serif;max-width:740px;margin:32px auto;padding:0 18px;line-height:1.72;color:#1e1c1a;background:#faf8f4}` +
+    `h1{margin-bottom:4px} .auth{color:#666;margin-bottom:24px} h2{margin-top:26px;color:#3d5e1c}` +
+    `.noprint{margin-bottom:20px;padding:10px 14px;background:#eef4e6;border-radius:8px} @media print{.noprint{display:none}}</style>\n</head>\n<body>\n` +
+    `<div class="noprint"><button onclick="window.print()">🖨️ Chop etish / PDF sifatida saqlash</button></div>\n` +
+    `<h1>${esc(bk.title)}</h1>\n<div class="auth">${esc(bk.author)}</div>\n<p><em>${esc(bk.desc)}</em></p>\n${chaps}\n` +
+    (refs ? `<h2>Qo'shimcha manbalar</h2><ul>${refs}</ul>\n` : "") +
+    `</body>\n</html>`;
+}
+function downloadBook(id){
+  const bk = BOOKS.find(b => b.id === id);
+  if(!bk) return null;
+  const html = buildBookHtml(bk);
+  if(typeof Blob !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"){
+    const blob = new Blob([html], {type:"text/html;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shaxmat-" + bk.id + ".html";
+    if(document.body && typeof document.body.appendChild === "function") document.body.appendChild(a);
+    a.click();
+    if(document.body && typeof document.body.removeChild === "function") document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setMsg(`📥 "${bk.title}" kitobi oflayn HTML shaklida yuklab olindi (ichida PDF qilib saqlash tugmasi ham bor).`);
+  }
+  return html;
+}
+
 /* ---------- Hodisalar ---------- */
 $("go").onclick = start;
 $("bWatch").onclick = toggleWatch;
 $("bFree").onclick = startFreeBoard;
+$("bLearn").onclick = () => openLearn();
+$("learnClose").onclick = closeLearn;
+$("tabLessons").onclick = () => { S.learnTab = "lessons"; S.openBook = null; renderLearnModal(); };
+$("tabBooks").onclick = () => { S.learnTab = "books"; renderLearnModal(); };
+$("learnBody").addEventListener("click", e => {
+  const lbtn = e.target.closest("button[data-lesson]");
+  if(lbtn){ loadLesson(lbtn.dataset.lesson); return; }
+  const obtn = e.target.closest("button[data-openbook]");
+  if(obtn){ openBookReader(obtn.dataset.openbook); return; }
+  const dbtn = e.target.closest("button[data-dlbook]");
+  if(dbtn){ downloadBook(dbtn.dataset.dlbook); return; }
+  const bbtn = e.target.closest("button[data-backbook]");
+  if(bbtn){ S.openBook = null; renderLearnModal(); }
+});
+$("learnModal").addEventListener("click", e => {
+  if(e.target === $("learnModal")) closeLearn();
+});
+$("b3d").onclick = () => set3D(!S.mode3d);
+$("themeSel").onchange = e => setTheme(e.target.value);
 $("user").addEventListener("keydown", e => { if(e.key === "Enter") start(); });
 $("gameSel").onchange = e => analyzeGame(S.games[+e.target.value]);
 $("depth").onchange = () => {
@@ -3620,7 +4321,8 @@ $("depth").onchange = () => {
     S.info = [];
     renderAll(false);
     triggerLiveAnalysis();
-  } else if(S.game) analyzeGame(S.game);
+  } else if(S.lesson) loadLesson(S.lesson.id);
+  else if(S.game) analyzeGame(S.game);
 };
 $("bFirst").onclick = () => goto(0);
 $("bPrev").onclick = () => S.v ? stepVar(-1) : goto(S.idx - 1);
@@ -3677,7 +4379,8 @@ document.addEventListener("keydown", e => {
   if(e.key === "ArrowLeft"){ e.preventDefault(); S.v ? stepVar(-1) : goto(S.idx - 1); }
   else if(e.key === "ArrowRight"){ e.preventDefault(); S.v ? stepVar(1) : goto(S.idx + 1); }
   else if(e.key === "Escape"){
-    if(S.pendingPromo){ closePromoModal(); S.sel = null; renderBoard(); }
+    if($("learnModal") && $("learnModal").classList.contains("open")) closeLearn();
+    else if(S.pendingPromo){ closePromoModal(); S.sel = null; renderBoard(); }
     else if(S.v) exitVar();
     else if(S.sel){ S.sel = null; renderBoard(); }
   }
@@ -3687,6 +4390,11 @@ document.addEventListener("keydown", e => {
 });
 
 try{ if(typeof location !== "undefined" && location.hostname === "appassets.androidplatform.net" && $("apkBtn")) $("apkBtn").style.display = "none"; }catch(e){}
+try{
+  const savedTheme = localStorage.getItem("ca_theme");
+  if(savedTheme) setTheme(savedTheme);
+  if(localStorage.getItem("ca_3d") === "1") set3D(true);
+}catch(e){}
 updateModeButtons();
 if(!loadGameCache()){
   try{ const u = localStorage.getItem("ca_user"); if(u) $("user").value = u; }catch(e){}
