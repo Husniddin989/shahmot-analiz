@@ -216,6 +216,31 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .book-reader p{margin:6px 0;font-size:14.5px;color:#dedcd7}
 .ext-libs{margin-top:14px;padding:12px;border-radius:8px;background:rgba(91,140,255,.08);border:1px solid rgba(91,140,255,.25);font-size:13px}
 .ext-libs a{color:#8ab4ff;margin-right:14px;display:inline-block;margin-top:4px}
+.sq.hint-sq::after{content:"";position:absolute;inset:2px;border-radius:6px;border:3px solid #ffd84d;box-shadow:0 0 12px rgba(255,216,77,.85);pointer-events:none;z-index:5}
+.acad-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#26231f;border:1px solid var(--line)}
+.acad-stats{font-size:13px;color:var(--text);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.acad-prog{width:110px;height:7px;background:#161512;border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.acad-prog div{height:100%;background:linear-gradient(90deg,#81b64c,#ffd84d)}
+.cat-group{display:flex;gap:5px;flex-wrap:wrap}
+.cat-btn{padding:4px 10px;border-radius:14px;font-size:12px;background:#1c1a17;color:var(--muted);border:1px solid var(--line)}
+.cat-btn.active{background:var(--accent);color:#10150a;border-color:var(--accent);font-weight:700}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.star-pill{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:10px;background:rgba(255,216,77,.14);color:#ffd84d;border:1px solid rgba(255,216,77,.28)}
+.exp-card.practice{border-left-color:#ffd84d;background:rgba(255,216,77,.09)}
+.p-status{margin-top:6px;padding:8px 10px;border-radius:7px;font-size:13.5px;line-height:1.45;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}
+.p-status.ok{background:rgba(129,182,76,.14);border-color:rgba(129,182,76,.45);color:#dcf7be}
+.p-status.err{background:rgba(217,68,59,.14);border-color:rgba(217,68,59,.45);color:#ffc2bc}
+.p-status.wait{background:rgba(91,140,255,.12);border-color:rgba(91,140,255,.35);color:#dbe8ff}
+.hint-box{margin-top:7px;padding:7px 10px;border-radius:6px;background:rgba(255,216,77,.12);border:1px dashed rgba(255,216,77,.5);font-size:13px;color:#fff0b3}
+.quiz-card{border-radius:8px;padding:10px 12px;margin-top:10px;border-left:4px solid #38bdf8;background:rgba(56,189,248,.08)}
+.quiz-card h3{font-size:13px;margin:0 0 6px;color:#e0f2fe}
+.quiz-q{font-size:13.5px;font-weight:600;margin-bottom:8px;color:var(--text)}
+.quiz-opts{display:flex;flex-direction:column;gap:5px}
+.quiz-opt{text-align:left;padding:7px 10px;border-radius:6px;font-size:13px;background:#26231f;border:1px solid var(--line);color:var(--text)}
+.quiz-opt:hover{border-color:#38bdf8;background:#2f2c27}
+.quiz-opt.correct{background:rgba(129,182,76,.2);border-color:var(--best);color:#e6facf;font-weight:600}
+.quiz-opt.wrong{background:rgba(217,68,59,.18);border-color:var(--blun);color:#ffd0cb}
+.quiz-exp{margin-top:7px;font-size:12.5px;color:#cfe8f8;line-height:1.45}
 </style>
 </head>
 <body data-theme="wood">
@@ -327,7 +352,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
     <div class="modal-head">
       <h2>📚 Shaxmat Akademiyasi (O'zbek tilida)</h2>
       <div class="tab-group">
-        <button id="tabLessons" class="tab-btn active">🎓 Darsliklar (8)</button>
+        <button id="tabLessons" class="tab-btn active">🎓 Darsliklar (16)</button>
         <button id="tabBooks" class="tab-btn">📖 Kitoblar (5)</button>
         <button id="learnClose" style="font-size:13px">✕ Yopish</button>
       </div>
@@ -2159,9 +2184,11 @@ const S = {
   // 2 ta jonli rejim holati
   freeMode:false, freeRun:0,
   watching:false, watchTimer:null, lastWatchedKey:"",
-  // 3D ko'rinish, mavzu, darslik va kitoblar holati
+  // 3D ko'rinish, mavzu, darslik, interaktiv mashq va kitoblar holati
   mode3d:false, theme:"wood",
-  lesson:null, learnTab:"lessons", openBook:null
+  lesson:null, learnTab:"lessons", learnCat:"all", openBook:null,
+  practice:{active:false, mistakes:0, hints:0, hintLevel:0, feedback:"", feedbackType:"", done:false, quizAns:null},
+  doneLessons:{}
 };
 
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -2637,6 +2664,13 @@ function curEval(){ return S.v ? S.v.evals[S.v.cursor] : S.evals[S.idx]; }
 function getBoardArrows(){
   const arrows = [];
   if(!S.fens.length) return arrows;
+  if(S.lesson && S.practice.active && !S.practice.done && !S.v){
+    if(S.practice.hintLevel >= 2 && S.idx < S.moves.length){
+      const nm = S.moves[S.idx];
+      arrows.push({from:nm.from, to:nm.to, kind:"next"});
+    }
+    return arrows;
+  }
   if(S.v){
     if(S.v.cursor < S.v.moves.length){
       const nm = S.v.moves[S.v.cursor];
@@ -2731,6 +2765,8 @@ function renderBoard(){
     c.moves({square:S.sel, verbose:true}).forEach(m => { legal[m.to] = m.captured ? "cap" : "dot"; });
   }
 
+  const hintFrom = (S.lesson && S.practice.active && !S.practice.done && S.practice.hintLevel >= 1 && S.idx < S.moves.length)
+    ? S.moves[S.idx].from : null;
   let html = "";
   for(let r=0;r<8;r++) for(let f=0;f<8;f++){
     const rr = S.flipped ? 7-r : r, ff = S.flipped ? 7-f : f;
@@ -2743,9 +2779,10 @@ function renderBoard(){
     let cls = "sq " + (light ? "l" : "d");
     if(hl) cls += " hl";
     if(S.sel === name) cls += " sel";
+    if(hintFrom === name) cls += " hint-sq";
     if(isCheckedKing) cls += " chk";
     if(legal[name]) cls += " " + legal[name] + " can-move";
-    else if(p && ((isWhitePiece ? "w" : "b") === turn || (!S.fens.length && isWhitePiece) || (!S.v && S.idx > 0))) cls += " can-grab";
+    else if(p && ((isWhitePiece ? "w" : "b") === turn || (!S.fens.length && isWhitePiece) || (!S.v && S.idx > 0 && !(S.lesson && S.practice.active && !S.practice.done)))) cls += " can-grab";
     let inner = "";
     if(f === 0) inner += `<i class="r">${8-rr}</i>`;
     if(r === 7) inner += `<i class="f">${"abcdefgh"[ff]}</i>`;
@@ -2888,9 +2925,68 @@ function freeControlsHtml(e){
 
 function lessonCardHtml(){
   if(!S.lesson || !Array.isArray(S.lesson.notes)) return "";
-  const note = S.lesson.notes[S.idx];
-  if(!note) return "";
-  return `<div class="exp-card lesson"><h3>🎓 Dars izohi — ${esc(S.lesson.title)}</h3><p>${esc(note)}</p></div>`;
+  const les = S.lesson, p = S.practice;
+  const note = les.notes[S.idx] || "";
+  const hasNext = LESSONS.findIndex(x => x.id === les.id) < LESSONS.length - 1;
+  const modeBtns = `<div class="btns" style="margin:6px 0 8px">` +
+    `<button data-act="ltheory" class="${!p.active ? "primary" : ""}">📖 Nazariya</button>` +
+    `<button data-act="lpractice" class="${p.active ? "primary" : ""}">🎯 Mashq qilish</button>` +
+    (hasNext ? `<button data-act="lnext">⏭ Keyingi darslik</button>` : "") +
+    `</div>`;
+
+  let quizH = "";
+  if(les.quiz){
+    const q = les.quiz, ans = p.quizAns;
+    let optsH = `<div class="quiz-opts">`;
+    q.opts.forEach((opt, idx) => {
+      let c = "quiz-opt";
+      if(ans !== null){
+        if(idx === q.ans) c += " correct";
+        else if(idx === ans) c += " wrong";
+      }
+      optsH += `<button class="${c}" data-qopt="${idx}">${idx + 1}) ${esc(opt)}</button>`;
+    });
+    optsH += `</div>`;
+    let expH = "";
+    if(ans !== null){
+      const ok = ans === q.ans;
+      expH = `<div class="quiz-exp"><b>${ok ? "✅ To'g'ri javob!" : "❌ Biroz adashdingiz."}</b> ${esc(q.exp)}</div>`;
+    }
+    quizH = `<div class="quiz-card"><h3>🧠 Bilimni sinash</h3><div class="quiz-q">${esc(q.q)}</div>${optsH}${expH}</div>`;
+  }
+
+  if(p.active){
+    const curMv = S.idx < S.moves.length ? S.moves[S.idx] : null;
+    const mvCount = S.moves.length || 1;
+    let hintH = "";
+    if(!p.done && p.hintLevel >= 1 && curMv){
+      const sqTxt = `${PNAME_CAP[curMv.piece] || "Dona"} (${curMv.from})`;
+      hintH = `<div class="hint-box">💡 <b>Maslahat (${p.hintLevel}/2):</b> ${esc(les.hint || "")}<br>` +
+        (p.hintLevel === 1
+          ? `Oltin hoshiyadagi <b>${esc(sqTxt)}</b> donasini yuring.`
+          : `<b>${esc(describeMoveUz(S.fens[S.idx], curMv))}</b> (${esc(curMv.from)} → ${esc(curMv.to)}) yurishini bajaring.`) +
+        `</div>`;
+    }
+    const statusCls = p.feedbackType ? " " + p.feedbackType : "";
+    const statusTxt = p.feedback || "Taxtada eng kuchli yurishni topib yuring.";
+    const ctrlBtns = p.done
+      ? `<div class="btns"><button data-act="lpractice" class="primary">🔄 Qayta mashq qilish</button>${hasNext ? `<button data-act="lnext">⏭ Keyingi darslik</button>` : ""}</div>`
+      : `<div class="btns">` +
+          `<button data-act="lhint">💡 Maslahat (${p.hintLevel}/2)</button>` +
+          `<button data-act="lreveal">👁 Yurishni ko'rsatish</button>` +
+          `<button data-act="lpractice">🔄 Boshidan</button>` +
+        `</div>`;
+    return `<div class="exp-card practice">` +
+      `<h3>🎯 Interaktiv mashq — ${esc(les.title)}</h3>` +
+      `<div class="muted" style="font-size:12.5px">Qadam: <b>${S.idx} / ${mvCount}</b> · Xatolar: <b>${p.mistakes}</b> · Yordam: <b>${p.hints}</b></div>` +
+      modeBtns +
+      `<div class="p-status${statusCls}">${esc(statusTxt)}</div>` +
+      hintH + ctrlBtns +
+      `</div>` + quizH;
+  }
+
+  return `<div class="exp-card lesson"><h3>🎓 Dars izohi — ${esc(les.title)}</h3>` +
+    modeBtns + (note ? `<p>${esc(note)}</p>` : "") + `</div>` + quizH;
 }
 
 function renderMoveInfo(){
@@ -3012,8 +3108,9 @@ function renderMoves(autoScroll){
   $("fltAll").className = S.onlyErrors ? "flt-btn" : "flt-btn active";
   $("fltErr").className = S.onlyErrors ? "flt-btn active" : "flt-btn";
   $("fltErr").textContent = errCount ? `⚠️ Faqat xatolar (${errCount})` : `⚠️ Faqat xatolar`;
+  const hideSpoiler = !!(S.lesson && S.practice.active && !S.practice.done);
 
-  if(S.onlyErrors){
+  if(S.onlyErrors && !hideSpoiler){
     box.className = "err-only";
     let html = "";
     S.moves.forEach((m, i) => {
@@ -3036,7 +3133,8 @@ function renderMoves(autoScroll){
   } else {
     box.className = "";
     let html = "";
-    S.moves.forEach((m, i) => {
+    const shownMoves = hideSpoiler ? S.moves.slice(0, S.idx) : S.moves;
+    shownMoves.forEach((m, i) => {
       if(i % 2 === 0) html += `<div class="n">${i/2+1}.</div>`;
       const inf = S.info[i];
       const c = inf ? CLS[inf.cls] : null;
@@ -3044,7 +3142,10 @@ function renderMoves(autoScroll){
       html += `<button data-i="${i+1}" class="${S.idx === i+1 && !S.v ? "cur " : ""}${c ? "c-" + c.css : ""}">` +
               `<span>${esc(uzSanCompact(m.san))}</span><i>${sym}</i></button>`;
     });
-    if(S.moves.length % 2 === 1) html += "<div></div>";
+    if(hideSpoiler){
+      if(shownMoves.length % 2 === 0) html += `<div class="n">${shownMoves.length/2+1}.</div>`;
+      html += `<div class="muted" style="grid-column:span ${shownMoves.length % 2 === 0 ? 2 : 1};padding:5px 8px;font-size:12.5px">🎯 Navbat sizda…</div>`;
+    } else if(shownMoves.length % 2 === 1) html += "<div></div>";
     box.innerHTML = html;
   }
   if(autoScroll){
@@ -3087,6 +3188,10 @@ function goto(i){
   exitVar(true);
   S.warnMsg = "";
   S.idx = Math.max(0, Math.min(S.fens.length - 1, i));
+  if(S.practice.active){
+    S.practice.hintLevel = 0;
+    if(S.idx >= S.moves.length) S.practice.done = true;
+  }
   preserveScroll(() => {
     renderBoard(); renderEvalBar(); renderMoveInfo(); renderMoves(true); renderGraph();
   });
@@ -3208,6 +3313,46 @@ function startDemoLine(baseIdx, returnIdx, pvUcis, mode, title){
 function applyUserMove(from, to, promo){
   stopAutoDemo();
   const uci = from + to + (promo || "");
+  if(S.lesson && S.practice.active && !S.practice.done && !S.v && S.idx < S.moves.length){
+    const ch = new Chess(S.fens[S.idx]);
+    const m = ch.move({from, to, promotion:promo});
+    if(!m) return;
+    const expected = S.moves[S.idx];
+    if(uci === expected.uci){
+      S.practice.hintLevel = 0;
+      S.sel = null;
+      S.warnMsg = "";
+      S.idx++;
+      const stepNote = S.lesson.notes[S.idx] || "";
+      advanceOpponentInPractice();
+      if(S.idx >= S.moves.length){
+        S.practice.done = true;
+        const stars = Math.max(1, 3 - Math.floor((S.practice.mistakes + S.practice.hints) / 2));
+        S.practice.feedback = `🏆 Ajoyib! "${S.lesson.title}" mashqini ${stars}⭐ bilan yakunladingiz!`;
+        S.practice.feedbackType = "ok";
+        saveLessonProgress(S.lesson.id, {stars});
+      } else {
+        S.practice.feedback = `✅ Barakalla! To'g'ri yurish (${uzSan(expected.san)}). ${stepNote}`;
+        S.practice.feedbackType = "ok";
+      }
+      renderAll(true);
+      return;
+    }
+    S.practice.mistakes++;
+    S.practice.feedback = `❌ "${uzSan(m.san)}" darslikdagi eng kuchli reja emas. Yana urinib ko'ring yoki 💡 Maslahat tugmasini bosing!`;
+    S.practice.feedbackType = "err";
+    S.sel = null;
+    S.warnMsg = "";
+    renderAll(false);
+    const badEl = $("board").querySelector(`.sq[data-sq="${to}"]`);
+    if(badEl){
+      badEl.classList.remove("wrong-shake");
+      void badEl.offsetWidth;
+      badEl.classList.add("wrong-shake");
+      setTimeout(() => badEl.classList.remove("wrong-shake"), 320);
+    }
+    return;
+  }
   if(!S.v && S.idx < S.moves.length && S.moves[S.idx].uci === uci){
     goto(S.idx + 1);
     if(S.freeMode) triggerLiveAnalysis();
@@ -3367,7 +3512,7 @@ function resolveRetrySquare(sq, m){
   return sq;
 }
 function enterRetryMode(sq, pointerInfo){
-  if(S.v || S.idx <= 0) return false;
+  if(S.v || S.idx <= 0 || (S.lesson && S.practice.active && !S.practice.done)) return false;
   const prevIdx = S.idx - 1;
   const prevFen = S.fens[prevIdx];
   const m = S.moves[prevIdx];
@@ -3628,6 +3773,7 @@ function startFreeBoard(){
   S.freeRun++;
   if(S.engine2) S.engine2.stop();
   S.lesson = null;
+  S.practice.active = false;
   S.freeMode = true;
   S.game = {
     white:{username:"Oq (Jonli taxta)", rating:"", result:""},
@@ -3737,6 +3883,7 @@ async function analyzeLoadedPositions(run, depth, doneText, cacheOnDone){
 async function analyzeGame(g){
   S.freeMode = false;
   S.lesson = null;
+  S.practice.active = false;
   S.freeRun++;
 updateModeButtons();
   const run = ++S.run;
@@ -3785,242 +3932,558 @@ async function start(){
   }
 }
 
-/* ---------- O'zbek tilidagi Shaxmat Darsliklari va Kitoblar ---------- */
+/* ---------- O'zbek tilidagi Shaxmat Darsliklari (16 ta) va Kitoblar ---------- */
+const LESSON_PROGRESS_KEY = "ca_done_lessons_v1";
+function loadLessonProgress(){
+  try{
+    const raw = localStorage.getItem(LESSON_PROGRESS_KEY);
+    if(raw){
+      const obj = JSON.parse(raw);
+      if(obj && typeof obj === "object") S.doneLessons = obj;
+    }
+  }catch(e){}
+}
+function saveLessonProgress(id, patch){
+  const cur = S.doneLessons[id] || {stars:0, quiz:false};
+  const next = {
+    stars: Math.max(cur.stars || 0, patch.stars || 0),
+    quiz: !!(cur.quiz || patch.quiz)
+  };
+  S.doneLessons[id] = next;
+  try{ localStorage.setItem(LESSON_PROGRESS_KEY, JSON.stringify(S.doneLessons)); }catch(e){}
+}
+
+const LESSON_CATS = [
+  {id:"all", label:"Barchasi (16)"},
+  {id:"beg", label:"🌱 Boshlang'ich"},
+  {id:"tac", label:"⚡ Taktika"},
+  {id:"open", label:"♟️ Debyut"},
+  {id:"end", label:"🏁 Endshpil & Klassika"}
+];
+
 const LESSONS = [
   {
-    id:"scholar", lvl:"Boshlang'ich", cls:"",
+    id:"scholar", cat:"beg", lvl:"Boshlang'ich", cls:"",
     title:"1. Bolalar mati (Tez mat va himoya)",
     desc:"Eng mashhur 4-yurishli tuzoq: zaif f7 katagi nega xavfli va uni qanday to'sish kerak?",
     white:"O'quvchi (Oq)", black:"Tuzoqqa tushuvchi (Qora)",
+    trainSide:"w", trainStart:2,
+    hint:"Fil va farzinni zaif f7 katagiga yo'naltirib hal qiluvchi hujum qiling.",
+    quiz:{
+      q:"3. Qh5 dan keyin qora f7 ni va farzin hujumini bir vaqtda qanday to'g'ri himoya qilishi kerak edi?",
+      opts:["3... Nf6?? bilan farzinga hujum qilib", "3... g6! bilan farzinni haydab, f7 yo'lini to'sib", "3... a6 bilan chetdagi piyodani surib"],
+      ans:1,
+      exp:"3... g6! ham farzinga hujum qiladi, ham f7 katagini qo'riqlaydi (so'ngra 4. Qf3 Nf6 bilan qora ajoyib o'yin oladi)."
+    },
     pgn:"1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#",
     notes:[
-      "Debyutda shoh oldidagi f7 (oqda f2) piyodasi eng zaif nuqta — uni faqat shoh himoya qiladi. Oldinga ▶ bosing.",
-      "1. e4 — Oq markazni egallaydi hamda oq katakli fil (f1) va farzin (d1) uchun diagonal yo'l ochadi.",
-      "1... e5 — Qora ham markaziy katakni egallaydi, biroq f7 katagini zaif qoldiradigan kombinatsiyalarga hushyor bo'lish kerak.",
-      "2. Bc4 — Fil f7 zaif nuqtasini nishonga oladi. Bu debyutdagi eng keskin hujum yo'nalishlaridan biridir.",
-      "2... Nc6 — Ot markazga rivojlanadi va e5 ni himoya qiladi, lekin h5 katagini nazorat qilmaydi.",
-      "3. Qh5 — Farzin f7 ga (Bc4 bilan birga) hamda e5 ga qo'shaloq tahdid solmoqda. To'g'ri javob: 3... g6! yoki 3... Qe7!",
-      "3... Nf6?? — Qo'pol xato! Qora farzinni haydayman deb f7 katagini unutdi (agar 3... g6! bo'lganda f7 himoyalanar edi).",
-      "4. Qxf7# — Mat! Bc4 fili farzinni himoya qilgani uchun qora shoh ura olmaydi. Xulosa: debyutda f7/f2 ni doim tekshiring!"
+      "Debyutda shoh oldidagi f7 (oqda f2) piyodasi eng zaif nuqta — uni faqat shoh himoya qiladi.",
+      "1. e4 — Oq markazni egallaydi hamda oq katakli fil (f1) va farzin (d1) uchun yo'l ochadi.",
+      "1... e5 — Qora ham markaziy katakni egallaydi.",
+      "2. Bc4 — Fil f7 zaif nuqtasini nishonga oladi.",
+      "2... Nc6 — Ot markazga rivojlanadi va e5 ni himoya qiladi.",
+      "3. Qh5 — Farzin f7 va e5 ga qo'shaloq tahdid solmoqda.",
+      "3... Nf6?? — Qo'pol xato! Qora farzinni haydayman deb f7 katagini unutdi.",
+      "4. Qxf7# — Mat! Bc4 fili farzinni himoya qilgani uchun qora shoh ura olmaydi."
     ]
   },
   {
-    id:"italian", lvl:"Boshlang'ich", cls:"",
+    id:"italian", cat:"beg", lvl:"Boshlang'ich", cls:"",
     title:"2. Markaz nazorati — Italiya partiyasi",
     desc:"Debyutning 3 oltin qoidasi: markazni egallash, yengil donalarni chiqarish va shohni xavfsizlantirish.",
     white:"Ustoz (Italiya usuli)", black:"Himoyachi",
+    trainSide:"w", trainStart:2,
+    hint:"Yengil donalarni markazga chiqaring, c3 bilan tayyorlanib d4 markaz zarbasini bering.",
+    quiz:{
+      q:"Italiya partiyasida oq nima uchun 4. c3 yurishini qiladi?",
+      opts:["Chetdagi piyodani surish uchun", "5. d4 bilan markazda ikki kuchli piyoda qurish uchun", "Farzinni a4 ga olib chiqish uchun"],
+      ans:1,
+      exp:"4. c3 yurishi keyingi yurishda 5. d4 surib, c3xd4 dan keyin kuchli piyoda markaziga ega bo'lishga xizmat qiladi."
+    },
     pgn:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Bd2 Bxd2+ 8. Nbxd2 d5",
     notes:[
-      "Debyutda 3 asosiy tamoyil bor: 1) Markazni (e4,d4,e5,d5) egallash, 2) Ot va fillarni erta rivojlantirish, 3) Rokirovka qilish.",
+      "Debyutda 3 asosiy tamoyil bor: markazni egallash, yengil donalarni chiqarish va rokirovka.",
       "1. e4 — Oq e4 bilan markazga chiqib, d5 va f5 kataklarini nazoratga oladi.",
       "1... e5 — Simmetrik javob: qora markazda teng kurash boshlaydi.",
-      "2. Nf3 — Ot e5 piyodasiga hujum qilib, tempi bilan markazga rivojlanadi.",
+      "2. Nf3 — Ot e5 piyodasiga hujum qilib, tempi bilan rivojlanadi.",
       "2... Nc6 — Qora ot markaziy e5 piyodasini ishonchli himoya qiladi.",
-      "3. Bc4 — Italiya partiyasi! Fil faol diagonalga chiqib f7 ga qaraydi va qisqa rokirovkaga yo'l ochadi.",
+      "3. Bc4 — Italiya partiyasi! Fil f7 ga qaraydi va qisqa rokirovkaga yo'l ochadi.",
       "3... Bc5 — Qora ham f2 ga qarab faol fil rivojlantiradi.",
-      "4. c3 — Oq c3 yurishi bilan d4 da kuchli piyoda markazini qurishga tayyorlanmoqda.",
-      "4... Nf6 — Qora qanotni rivojlantirib e4 ga bosim o'tkazadi va o'zi ham O-O ga tayyorlanadi.",
-      "5. d4 — Markaziy zarba! Oq ham tempi bilan filga hujum qiladi, ham markazni ochadi.",
-      "5... exd4 — Qora markazda taranglikni yechib oladi.",
+      "4. c3 — Oq d4 da kuchli piyoda markazini qurishga tayyorlanmoqda.",
+      "4... Nf6 — Qora qanotni rivojlantirib e4 ga bosim o'tkazadi.",
+      "5. d4 — Markaziy zarba! Ham filga hujum, ham markazni ochish.",
+      "5... exd4 — Qora markazda almashadi.",
       "6. cxd4 — Oq d4 va e4 da ideal piyoda juftligiga ega bo'ldi!",
-      "6... Bb4+ — Qora fil shoh berib tempo yutadi, aks holda d5 bilan urilardi.",
-      "7. Bd2 — Oq fil bilan yopib, qora faol filni almashtirishni taklif qiladi.",
-      "7... Bxd2+ — Fillar almashinuvi markaziy kurashni davom ettiradi.",
+      "6... Bb4+ — Qora fil shoh berib tempo yutadi.",
+      "7. Bd2 — Oq fil bilan yopib, almashishni taklif qiladi.",
+      "7... Bxd2+ — Fillar almashinuvi.",
       "8. Nbxd2 — Oq b1 otini rivojlantirib qayta uradi va piyodalar tizimini buzmaydi.",
-      "8... d5! — Muhim qarshi zarba! Qora markazda qarshi hujum qilib to'liq teng o'yinga erishadi."
+      "8... d5! — Muhim qarshi zarba! Qora markazda tenglikka erishadi."
     ]
   },
   {
-    id:"fork", lvl:"Boshlang'ich", cls:"",
-    title:"3. Ikki yoqlama zarba — Sanchqi (Vilka)",
-    desc:"Qovurilgan jigar hujumi orqali bir vaqtning o'zida ikki nishonga (shoh va dona) zarba berish san'ati.",
+    id:"backrank", cat:"beg", lvl:"Boshlang'ich", cls:"",
+    title:"3. Oxirgi qator mati (Fortochka qoidasi)",
+    desc:"Shoh oldidagi piyodalar devor bo'lib qolganda 8-qatordagi zaiflikdan foydalanish.",
+    white:"Oq (Hujum)", black:"Qora",
+    trainSide:"w", trainStart:0,
+    hint:"c8 katagidagi raqib turasiga kuch bilan kirib, barcha himoyachilarni almashib tashlang.",
+    quiz:{
+      q:"Oxirgi qator matidan himoyalanish uchun o'yin davomida qanday ehtiyot chorasi ko'riladi?",
+      opts:["Shoh oldidagi piyodalardan birini (h7/g7) 1 katak surib 'fortochka' ochish", "Barcha turalarni chetga olish", "Hech qachon rokirovka qilmaslik"],
+      ans:0,
+      exp:"Rokirovkadan keyin bo'sh vaqtda h3/h6 yoki g3/g6 ('fortochka') ochish shohga nafas olish katagini beradi."
+    },
+    pgn:'[SetUp "1"]\n[FEN "2r1r1k1/4nppp/8/8/2Q5/7P/2R2PP1/2R3K1 w - - 0 1"]\n\n1. Qxc8 Nxc8 2. Rxc8 Rxc8 3. Rxc8#',
+    notes:[
+      "Qora shoh f7-g7-h7 piyodalarining ortida qamalgan — oxirgi 8-qator zaif!",
+      "1. Qxc8! — Oq c-ustunidagi batareya kuchi bilan farzin qurbon qiladi!",
+      "1... Nxc8 — Qora ot majburan oladi.",
+      "2. Rxc8 — Oq yana bosimni davom ettiradi!",
+      "2... Rxc8 — Qora turasi ham c8 ga tushishga majbur.",
+      "3. Rxc8# — Oxirgi qator mati! Shoh chiqadigan birorta katak yo'q."
+    ]
+  },
+  {
+    id:"smothered", cat:"beg", lvl:"Boshlang'ich", cls:"",
+    title:"4. Bo'g'ma mat — Filidor merosi",
+    desc:"Burchakka qamalgan shoh o'z donalari orasida qanday qilib yolg'iz ot tomonidan mat qilinadi?",
+    white:"Oq", black:"Qora",
+    trainSide:"w", trainStart:0,
+    hint:"Ot + farzin hamkorligi: qo'sh shoh (double check) orqali shohni burchakka haydang, so'ng Qg8+!",
+    quiz:{
+      q:"Nima uchun qora 3. Qg8+ dan keyin 3... Kxg8 bilan farzinni ura olmaydi?",
+      opts:["h6 dagi ot g8 katagini himoya qilmoqda", "Qora shoh yurishi taqiqlangan", "a1 turasi g8 ga qarayapti"],
+      ans:0,
+      exp:"h6 katagidagi ot g8 ni qo'riqlayotgani uchun qora majburan 3... Rxg8 yuradi va o'z shohining yo'lini berkitadi!"
+    },
+    pgn:'[SetUp "1"]\n[FEN "3r3k/ppp3pp/8/4N3/2Q5/8/PPP2PPP/R4RK1 w - - 0 1"]\n\n1. Nf7+ Kg8 2. Nh6+ Kh8 3. Qg8+ Rxg8 4. Nf7#',
+    notes:[
+      "Klassik Filidor bo'g'ma mati motivi: shoh h8 burchagida, c4 farzini g8 diagonalida.",
+      "1. Nf7+ — Ot shoh beradi va ayni paytda d8 turasiga ham tahdid soladi.",
+      "1... Kg8 — Shoh burchakdan chiqadi.",
+      "2. Nh6+! — Ikki yoqlama (qo'sh) shoh! Ham ot, ham c4 farzini shoh bermoqda!",
+      "2... Kh8 — Qo'sh shohdan faqat qochib qutulish mumkin.",
+      "3. Qg8+!! — Ajoyib farzin qurboni! Shoh urolmaydi, chunki Nh6 g8 ni qo'riqlaydi!",
+      "3... Rxg8 — Tura olishga majbur va shohning oxirgi chiqish katagini to'sib qo'yadi!",
+      "4. Nf7# — Bo'g'ma mat! O'z donalari orasida qamalgan shohga sof ot mati."
+    ]
+  },
+  {
+    id:"fork", cat:"tac", lvl:"O'rta", cls:"mid",
+    title:"5. Ikki yoqlama zarba — Sanchqi (Vilka)",
+    desc:"Qovurilgan jigar hujumi orqali bir vaqtning o'zida ikki nishonga (shoh va dona) zarba berish.",
     white:"Hujumchi", black:"Qora",
+    trainSide:"w", trainStart:10,
+    hint:"f7 nuqtasidagi qurbonlik bilan shohni chiqarib oling, so'ng Qf3+ sanchqisini bering.",
+    quiz:{
+      q:"7. Qf3+ yurishi shaxmatda qanday taktika deyiladi?",
+      opts:["Bog'lash (Svyazka)", "Ikki yoqlama zarba — Sanchqi (Vilka)", "O'tishda urish"],
+      ans:1,
+      exp:"Qf3+ bir vaqtning o'zida f7 shohiga shoh beradi va d5 otiga hujum qiladi — bu klassik ikki yoqlama zarba!"
+    },
     pgn:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7 7. Qf3+ Ke6 8. Nc3 Nb4 9. Qe4 c6 10. a3 Na6 11. d4",
     notes:[
-      "Sanchqi (vilka) — bir dona bilan raqibning ikki muhim donasiga bir vaqtda hujum qilish usuli. Oldinga yuring.",
+      "Sanchqi (vilka) — bir dona bilan raqibning ikki muhim donasiga bir vaqtda hujum qilish.",
       "1. e4 — Ochiq o'yin boshlanishi.",
-      "1... e5 — Qora markazda javob qaytaradi.",
-      "2. Nf3 — Ot markazga chiqadi va e5 ni nishonga oladi.",
-      "2... Nc6 — Qora e5 ni himoya qiladi.",
-      "3. Bc4 — Fil f7 ga yo'naladi.",
-      "3... Nf6 — Ikki ot himoyasi — faol rivojlanish.",
-      "4. Ng5 — Hujum! Ot ham f7 ga ikkinchi hujumchi bo'lib qo'shildi (Bc4 + Ng5).",
-      "4... d5 — Yagona to'g'ri mudofaa: Bc4 diagonalini kesish.",
-      "5. exd5 — Oq markaz piyodasini uradi (5... Na5 to'g'ri edi).",
-      "5... Nxd5? — Xato! Qora e5/d5 ni ot bilan urib mashhur qurbonlikka yo'l ochdi.",
-      "6. Nxf7! — Qurbonlik! Oq f7 dagi zaif nuqtani yorib, shoh va farzin/turaga bosim boshlaydi.",
+      "1... e5 — Markazda teng javob.",
+      "2. Nf3 — Ot e5 ga hujum qiladi.",
+      "2... Nc6 — e5 himoyalandi.",
+      "3. Bc4 — Fil f7 ga nishon oldi.",
+      "3... Nf6 — Ikki ot himoyasi.",
+      "4. Ng5 — f7 ga qo'shaloq zarba!",
+      "4... d5 — Diagonalni kesish.",
+      "5. exd5 — Piyodani urib olish.",
+      "5... Nxd5? — Xato! (5... Na5 to'g'ri edi). Endi f7 qurbonligi tayyor!",
+      "6. Nxf7! — Qovurilgan jigar hujumi (Fried Liver)!",
       "6... Kxf7 — Qora shoh otni urishga majbur.",
-      "7. Qf3+! — Ikki yoqlama zarba (vilka)! Farzin f7 dagi shohga shoh berib, ayni paytda d5 otiga hujum qilmoqda.",
-      "7... Ke6 — Qora shoh d5 otini himoya qilib ushlab turish uchun markazga chiqishga majbur.",
-      "8. Nc3 — Oq d5 otiga uchinchi hujumchini (Bc4 + Qf3 + Nc3) keltiradi!",
-      "8... Nb4 — Qora ham o'z navbatida c2 katagiga ot sanchqisi (Nxc2+) tahdidi bilan qarshi hujum qiladi!",
-      "9. Qe4! — Oq c2 katagini ham, d5 bosimini ham bir yurishda nazoratga oladi.",
-      "9... c6 — Qora d5 otini piyoda bilan mustahkamlashga urinadi.",
-      "10. a3 — Chetdagi otni haydab chiqarish.",
-      "10... Na6 — Ot chetga chekinishga majbur.",
-      "11. d4! — Markazni ochish: e6 da ochiq qolgan shohga qarshi hal qiluvchi hujum boshlanadi!"
+      "7. Qf3+! — Ikki yoqlama zarba: ham f7 shohiga, ham d5 otiga hujum!",
+      "7... Ke6 — Shoh d5 otini ushlab turishga urinadi.",
+      "8. Nc3 — d5 otiga uchinchi hujumchi qo'shildi.",
+      "8... Nb4 — Qora c2 ga ot sanchqisi (Nxc2+) bilan qarshi tahdid soladi.",
+      "9. Qe4! — Ham c2 ni qo'riqlaydi, ham d5 bosimini ushlaydi.",
+      "9... c6 — d5 otini mustahkamlash.",
+      "10. a3 — Otni chetga haydash.",
+      "10... Na6 — Ot chetga tushdi.",
+      "11. d4! — Markazni ochib, e6 dagi ochiq shohga hal qiluvchi hujum!"
     ]
   },
   {
-    id:"legal", lvl:"Boshlang'ich", cls:"",
-    title:"4. Legal mati — Bog'lash (Svyazka) dan chiqish",
-    desc:"Ba'zida bog'langan ot himoyasiz tuyuladi, lekin shohga mat tahdidi farzin qurbonini ham oqlaydi!",
+    id:"legal", cat:"tac", lvl:"O'rta", cls:"mid",
+    title:"6. Legal mati — Bog'lash (Svyazka) dan chiqish",
+    desc:"Bog'langan ot hamisha ham harakatsiz emas: f7 ga mat tahdidi farzin qurbonini oqlaydi!",
     white:"Kermur de Legal", black:"Sen-Bri",
+    trainSide:"w", trainStart:8,
+    hint:"f3 otidagi bog'lashga qaramasdan markaziy e5 piyodasini urib, mat kombinatsiyasini boshlang!",
+    quiz:{
+      q:"Legal matida nima uchun 5. Nxe5!! bilan farzinni f4/d1 da qoldirish xavfli emas edi?",
+      opts:["Chunki oqda ortiqcha tura bor", "Chunki f7 ga Bxf7+ va Nd5# bilan majburiy mat bor", "Chunki Bg4 d1 ga urolmaydi"],
+      ans:1,
+      exp:"Nisbiy bog'lash (pin to queen) — agar shohga kuchli mat hujumi bo'lsa, bog'langan dona bilan ham yurish mumkin!"
+    },
     pgn:"1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#",
     notes:[
-      "1750-yilda Parijda o'ynalgan tarixiy partiya: nisbiy bog'lash (pin) qachon haqiqiy emasligini ko'rsatadi.",
-      "1. e4 — Oq markaziy yurishi.",
-      "1... e5 — Qora javobi.",
+      "1750-yil Parij: nisbiy bog'lash qachon haqiqiy emasligini ko'rsatadigan tarixiy partiya.",
+      "1. e4 — Markaziy yurish.",
+      "1... e5 — Simmetrik javob.",
       "2. Nf3 — Ot e5 ga hujum qiladi.",
-      "2... d6 — Filidor himoyasi: e5 piyoda bilan himoyalanadi.",
-      "3. Bc4 — Fil f7 katagini nishonga oladi.",
-      "3... Bg4 — Qora fil f3 otini d1 farziniga bog'lab (svyazka) qo'yadi.",
-      "4. Nc3 — Ikkinchi ot ham markazga chiqadi, e4 va d5 ga qaraydi.",
-      "4... g6? — Qora rivojlanishni sekinlatdi va oqning taktika zarbasini payqamadi (4... Nc6 xavfsizroq edi).",
-      "5. Nxe5!! — Ajoyib farzin qurboni! Bog'langan ot baribir uradi, chunki f7 zaif!",
-      "5... Bxd1? — Qora ochko'zlik bilan farzinni uradi (5... dxe5 6. Qxg4 dan so'ng oq atigi 1 piyoda yutar edi).",
-      "6. Bxf7+! — Hal qiluvchi zarba: e5 ot filni himoya qiladi, shoh faqat e7 ga qochishi mumkin!",
-      "6... Ke7 — Yagona yurish (d7 va f7 ni e5 ot ushlab turibdi).",
-      "7. Nd5# — Go'zal ot va fil mati! Ikki ot va bir fil bilan markazdagi shohga sof mat."
+      "2... d6 — Filidor himoyasi.",
+      "3. Bc4 — f7 katagiga bosim.",
+      "3... Bg4 — Fil f3 otini d1 farziniga bog'lab qo'ydi.",
+      "4. Nc3 — Ikkinchi ot rivojlandi.",
+      "4... g6? — Rivojlanishni sekinlatgan xato!",
+      "5. Nxe5!! — Farzin qurboni! Bog'lash buzildi.",
+      "5... Bxd1? — Qora ochko'zlik bilan farzinni urdi.",
+      "6. Bxf7+! — Hal qiluvchi zarba: e5 ot filni qo'riqlaydi.",
+      "6... Ke7 — Yagona qonuniy yurish.",
+      "7. Nd5# — Go'zal ikki ot va fil mati!"
     ]
   },
   {
-    id:"elephant", lvl:"O'rta", cls:"mid",
-    title:"5. Fil tuzog'i (Farzin gambiti taktikasi)",
-    desc:"Farzin gambitida beparvolik bilan piyoda yutishga urinish qanday jiddiy taktik zarbaga olib keladi?",
+    id:"skewer", cat:"tac", lvl:"O'rta", cls:"mid",
+    title:"7. Sixlash (Rentgen / Skewer) zarbasi",
+    desc:"Shoh va uning ortidagi qimmatli donani bir chiziqqa tushirib qo'lga kiritish taktikasi.",
     white:"Oq", black:"Qora",
+    trainSide:"w", trainStart:0,
+    hint:"d4 dagi bog'langan turani almashtirib, c5 shoh va a7 farzinni bitta diagonalda 'sixlang'!",
+    quiz:{
+      q:"Sixlash (skewer) bilan bog'lash (pin) ning asosiy farqi nimada?",
+      opts:["Bog'lashda qimmat dona orqada, sixlashda esa qimmat (yoki shoh) dona OLDINDA turadi", "Sixlash faqat ot bilan qilinadi", "Farqi yo'q, ikkalasi bir xil"],
+      ans:0,
+      exp:"Sixlashda avval shoh yoki qimmat dona hujumga uchraydi; u chekinganda ortidagi dona yutiladi!"
+    },
+    pgn:'[SetUp "1"]\n[FEN "8/q4ppp/2n5/2k5/3r4/4B2P/5PP1/3R2K1 w - - 0 1"]\n\n1. Rxd4 Nxd4 2. Bxd4+ Kc6 3. Bxa7',
+    notes:[
+      "Qora d4 turasi e3 fil bilan c5 shoh o'rtasida bog'langan, a7 da esa farzin turibdi.",
+      "1. Rxd4! — Oq d4 dagi turani uradi (c5 shoh ololmaydi, chunki Be3 qo'riqlaydi).",
+      "1... Nxd4 — Ot d4 ni qaytaradi.",
+      "2. Bxd4+! — Fil otni urib, c5 shohga va a7 farzinga rentgen (sixlash) zarbasini beradi!",
+      "2... Kc6 — Shoh qochishga majbur.",
+      "3. Bxa7 — Fil qora farzinni bepul urib oladi!"
+    ]
+  },
+  {
+    id:"deflection", cat:"tac", lvl:"O'rta", cls:"mid",
+    title:"8. Himoyachini chalg'itish (Deflection)",
+    desc:"Ikki vazifani birvarakayiga bajarayotgan 'charchagan' himoyachini o'rnidan siljitish san'ati.",
+    white:"Oq", black:"Qora",
+    trainSide:"w", trainStart:0,
+    hint:"d8 dagi qora farzin ham c8, ham e8 turasini qo'riqlamoqda. Avval biriga zarba berib uni chalg'iting!",
+    quiz:{
+      q:"Agar 1. Qxc8 o'rniga darhol 1. Rxe8+ yurilsa, nima sababdan qora majburan farzin bilan oladi?",
+      opts:["Chunki d8 farzini c8 turasining e8 ga kelish yo'lini to'sib turibdi", "Chunki e8 katagida mat xavfi yo'q", "Chunki c1 turasi d1 da"],
+      ans:0,
+      exp:"1. Rxe8+ da d8 farzini o'z turasi (Rc8) yo'lini to'sgani uchun majburan 1... Qxe8 uradi va c8 qarovsiz qoladi!"
+    },
+    pgn:'[SetUp "1"]\n[FEN "2rqr1k1/1p3ppp/8/8/8/2Q4P/5PP1/2R1R1K1 w - - 0 1"]\n\n1. Rxe8+ Qxe8 2. Qxc8 Qxc8 3. Rxc8#',
+    notes:[
+      "Qora farzin d8 da ham c8 ni, ham e8 ni qo'riqlamoqda — ortiqcha yuklama!",
+      "1. Rxe8+! — Ajoyib chalg'ituvchi zarba! Qora shoh xavf ostida.",
+      "1... Qxe8 — d8 farzini c8 ni himoya qilishdan chalg'ib e8 ga ketishga majbur (Rc8 o'tolmaydi)!",
+      "2. Qxc8 — Endi c8 turasi himoyasiz qolgani uchun oq bemalol uradi!",
+      "2... Qxc8 — Qora farzin almashtirishga majbur.",
+      "3. Rxc8# — Mat! Oq naqd bir tura ortiqcha bilan g'alaba qozondi."
+    ]
+  },
+  {
+    id:"elephant", cat:"open", lvl:"O'rta", cls:"mid",
+    title:"9. Fil tuzog'i (Farzin gambiti)",
+    desc:"Farzin gambitida beparvo piyoda yutish qanday jiddiy taktik zarbaga olib kelishini ko'ring.",
+    white:"Oq", black:"Qora",
+    flipped:true, trainSide:"b", trainStart:11,
+    hint:"Oq 6. Nxd5?? deb tuzoqqa tushdi! Farzinni qurbon qilib Bb4+ shohi bilan g'alaba qozoning.",
+    quiz:{
+      q:"6. Nxd5?? dan keyin oq qanday xato hisob-kitob qilgan edi?",
+      opts:["f6 oti d8 farziniga bog'langan va d5 ni urolmaydi deb o'ylagan", "c4 piyodasi d5 ga qaramaydi deb o'ylagan", "e6 da fil bor deb o'ylagan"],
+      ans:0,
+      exp:"Oq Bg5 ning bog'lashiga ishonib 6. Nxd5?? yurdi, ammo 6... Nxd5! 7. Bxd8 Bb4+! tuzog'ini payqamadi!"
+    },
     pgn:"1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Nbd7 5. cxd5 exd5 6. Nxd5 Nxd5 7. Bxd8 Bb4+ 8. Qd2 Bxd2+ 9. Kxd2 Kxd8",
     notes:[
-      "Farzin gambiti rad etilgan tuzilmada juda ko'p uchraydigan mashhur 'Fil tuzog'i'ni ko'rib chiqamiz.",
+      "Farzin gambitida juda ko'p uchraydigan mashhur 'Fil tuzog'i'!",
       "1. d4 — Yopiq debyut boshlanishi.",
-      "1... d5 — Qora markazda qarshilik ko'rsatadi.",
-      "2. c4 — Farzin gambiti: qora markaz piyodasini yon tomondan bosimga olish.",
-      "2... e6 — Qora d5 ni himoya qilib, c8 fil yo'lini bir oz berkitib qo'yadi.",
-      "3. Nc3 — d5 ga bosimni oshirish.",
-      "3... Nf6 — Ot rivojlanib d5 ni qo'riqlaydi.",
-      "4. Bg5 — Fil f6 otini d8 farziniga bog'lab (pin), d5 ga bosim qo'shadi.",
-      "4... Nbd7 — Qora tuzoq qo'ymoqdami? Endi c4, Nc3 — ikki hujumchi, e6, Nf6 — ikki himoyachi bor.",
-      "5. cxd5 — Oq markazda almashtiradi.",
-      "5... exd5 — Qora qaytaradi. Oq ko'ziga d5 piyodasi tekin ko'rinadi, chunki f6 ot bog'langan!",
-      "6. Nxd5?? — Tuzoqqa tushish! Oq 'ot bog'langan, urolmaydi' deb o'yladi...",
+      "1... d5 — Markaziy simmetriya.",
+      "2. c4 — Farzin gambiti.",
+      "2... e6 — Rad etilgan farzin gambiti.",
+      "3. Nc3 — d5 ga bosim.",
+      "3... Nf6 — Ot d5 ni himoya qiladi.",
+      "4. Bg5 — Fil f6 otini bog'laydi.",
+      "4... Nbd7 — Qora tuzoq tayyorlamoqda.",
+      "5. cxd5 — Markazda almashinuv.",
+      "5... exd5 — Qaytarib olish.",
+      "6. Nxd5?? — Tuzoqqa tushish! Oq ot bog'langan deb o'yladi.",
       "6... Nxd5!! — Farzin qurboni bilan bog'lashni buzish!",
-      "7. Bxd8 — Oq xursand bo'lib farzinni oladi...",
-      "7... Bb4+! — Kutilmagan shoh! Oq shohni yopishga faqat farzin qoldi.",
-      "8. Qd2 — Oq farzin bilan to'sishga majbur.",
+      "7. Bxd8 — Oq farzinni oladi.",
+      "7... Bb4+! — Kutilmagan shoh!",
+      "8. Qd2 — Oq farzin bilan yopishga majbur.",
       "8... Bxd2+ — Fil farzinni urib shoh beradi.",
-      "9. Kxd2 — Shoh filni uradi...",
-      "9... Kxd8 — Natijada qora d8 filni qaytarib olib, naqd bir ortiqcha ot bilan g'alabaga erishdi!"
+      "9. Kxd2 — Shoh qaytarib oladi.",
+      "9... Kxd8 — Qora d8 filni olib, naqd ortiqcha otga ega bo'ldi!"
     ]
   },
   {
-    id:"greekgift", lvl:"O'rta", cls:"mid",
-    title:"6. Yunoncha sovg'a — Bxh7+ fil qurboni",
+    id:"greekgift", cat:"open", lvl:"O'rta", cls:"mid",
+    title:"10. Yunoncha sovg'a — Bxh7+ fil qurboni",
     desc:"Rokirovka qilgan shohga qarshi eng klassik hujum usuli: Bxh7+ qurboni qachon ishlaydi?",
     white:"Hujumchi", black:"Himoyachi",
+    trainSide:"w", trainStart:22,
+    hint:"f6 da himoyachi ot yo'q! h7 ga filni qurbon qiling, Ng5+ va Qh5 bilan hujum boshlang.",
+    quiz:{
+      q:"Yunoncha sovg'a (Bxh7+) muvaffaqiyatli ishlashi uchun qaysi himoyachi yo'q bo'lishi eng muhim?",
+      opts:["Qoraning f6 katagidagi oti", "Qoraning a8 turasi", "Qoraning b7 piyodasi"],
+      ans:0,
+      exp:"Agar qora ot f6 da turgan bo'lsa, u ham h7 ni qo'riqlaydi, ham g5 ga kirishga to'sqinlik qiladi!"
+    },
     pgn:"1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Bd3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. O-O O-O 8. dxc5 Bxc5 9. e4 dxe4 10. Nxe4 Nxe4 11. Bxe4 Qc7 12. Bxh7+ Kxh7 13. Ng5+ Kg8 14. Qh5",
     notes:[
-      "Yunoncha sovg'a (Bxh7+) ishlashi uchun 3 shart kerak: f6 da himoyachi ot bo'lmasligi, g5 ga Ng5+ sakray olish va Qh5 qo'shila olishi.",
+      "Yunoncha sovg'a (Bxh7+) uch shartda ishlaydi: f6 bo'sh, Ng5+ va Qh5 ochiq.",
       "1. d4 — Kolle tizimi boshlanishi.",
       "1... d5 — Markaziy simmetriya.",
-      "2. Nf3 — Ot e5 va d4 kataklarini nazorat qiladi.",
-      "2... Nf6 — Qora ham e4 va d5 ga qaraydi.",
-      "3. e3 — d4 ni mustahkamlab f1 filga yo'l ochish.",
-      "3... e6 — Qora ham mustahkam tuzilma quradi.",
-      "4. Bd3 — Fil h7 katagi yo'nalishiga tayyor turadi.",
-      "4... c5 — Qora markazga bosim boshlaydi.",
-      "5. c3 — Oq mustahkam zanjir quradi.",
+      "2. Nf3 — Markaz nazorati.",
+      "2... Nf6 — Rivojlanish.",
+      "3. e3 — Filga yo'l ochish.",
+      "3... e6 — Qora tuzilma.",
+      "4. Bd3 — Fil h7 ga qaraydi.",
+      "4... c5 — Qanot qarshi hujumi.",
+      "5. c3 — Mustahkam zanjir.",
       "5... Nc6 — Ot markazga chiqadi.",
-      "6. Nbd2 — e4 surishini tayyorlash.",
-      "6... Bd6 — Qora fil ham faol diagonalga chiqadi.",
-      "7. O-O — Oq shoh xavfsiz joyda.",
-      "7... O-O — Qora ham rokirovka qiladi.",
-      "8. dxc5 — e4 ni tayyorlash uchun markazni ochish.",
-      "8... Bxc5 — Qora fil temp yo'qotib qayta uradi.",
-      "9. e4 — Oq markazda bo'shliq ochadi!",
-      "9... dxe4 — Piyoda almashinuvi.",
-      "10. Nxe4 — Ot markazga sakraydi.",
+      "6. Nbd2 — e4 ga tayyorgarlik.",
+      "6... Bd6 — Faol fil.",
+      "7. O-O — Oq rokirovkasi.",
+      "7... O-O — Qora rokirovkasi.",
+      "8. dxc5 — Markazni ochish.",
+      "8... Bxc5 — Qayta urish.",
+      "9. e4 — Markaziy yorish!",
+      "9... dxe4 — Almashinuv.",
+      "10. Nxe4 — Ot markazga sakradi.",
       "10... Nxe4 — Diqqat! Endi f6 da h7 ni qo'riqlovchi ot yo'q!",
-      "11. Bxe4 — Fil e4-h7 diagonalini to'liq nazoratga oladi.",
-      "11... Qc7? — Katta xato! Farzin d8 dan ketdi — endi g5 katagini ham hech kim qo'riqlamaydi!",
-      "12. Bxh7+!! — Yunoncha sovg'a (Greek Gift) fil qurboni!",
-      "12... Kxh7 — Shoh filni olishga majbur.",
-      "13. Ng5+! — Ot temp bilan shoh beradi (agar 13... Kg6 bo'lsa 14. Qd3+ f5 15. Qh3 hal qiladi).",
-      "13... Kg8 — Shoh orqaga qaytadi.",
-      "14. Qh5! — Hal qiluvchi hujum: Qh7# / Qxf7+ mat tahdididan qutulishning iloji yo'q!"
+      "11. Bxe4 — Fil h7 ga qaraydi.",
+      "11... Qc7? — Xato! Farzin d8 dan ketdi, g5 himoyasiz!",
+      "12. Bxh7+!! — Yunoncha sovg'a fil qurboni!",
+      "12... Kxh7 — Shoh olishga majbur.",
+      "13. Ng5+! — Ot temp bilan shoh beradi.",
+      "13... Kg8 — Shoh chekinadi.",
+      "14. Qh5! — Hal qiluvchi Qh7# va Qxf7+ tahdidi!"
     ]
   },
   {
-    id:"opposition", lvl:"Yuqori", cls:"pro",
-    title:"7. Piyoda endshpili: Opozitsiya siri",
+    id:"sicilian", cat:"open", lvl:"O'rta", cls:"mid",
+    title:"11. Sitsiliya himoyasi — Yugoslaviya hujumi",
+    desc:"1. e4 c5 ga qarshi eng keskin reja: Be3, f3, Qd2 va uzun rokirovka (O-O-O) bilan shoh qanotiga hujum.",
+    white:"Oq (Yugoslaviya rejasi)", black:"Qora (Ajdarho)",
+    trainSide:"w", trainStart:10,
+    hint:"e4 piyodasini mustahkamlash va Ng4 dan himoyalanish uchun Be3 + f3 + Qd2 + O-O-O tartibini quring.",
+    quiz:{
+      q:"Yugoslaviya hujumida (Ajdarho tizimiga qarshi) oq nima uchun 7. f3 yurishini qiladi?",
+      opts:["Ng4 orqali Be3 filiga hujumni to'sish va g4 surishini tayyorlash uchun", "Shohni f2 ga chiqarish uchun", "e4 piyodasini almashish uchun"],
+      ans:0,
+      exp:"7. f3 ham e4 ni mustahkamlaydi, ham qora otning g4 ga kelib Be3 filini almashtirib yuborishini to'xtatadi!"
+    },
+    pgn:"1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 O-O 8. Qd2 Nc6 9. O-O-O d5",
+    notes:[
+      "Sitsiliya Ajdarho tizimiga qarshi oqning eng mashhur hujum sxemasi — Yugoslaviya hujumi.",
+      "1. e4 — Oq markazni ochadi.",
+      "1... c5 — Sitsiliya himoyasi: d4 ga bosim va assimetrik kurash.",
+      "2. Nf3 — Rivojlanish.",
+      "2... d6 — e5 katagini nazorat qilish.",
+      "3. d4 — Markazni ochish.",
+      "3... cxd4 — Qora c-ustunini ochadi.",
+      "4. Nxd4 — Ot markazni egalladi.",
+      "4... Nf6 — e4 ga bosim.",
+      "5. Nc3 — e4 ni himoyalash.",
+      "5... g6 — Ajdarho varianti: fianketto filiga tayyorgarlik.",
+      "6. Be3 — Yugoslaviya hujumining 1-qadami: kuchli markaziy fil.",
+      "6... Bg7 — Ajdarho fili a1-h8 diagonaliga chiqdi.",
+      "7. f3 — 2-qadam: e4 ni mustahkamlab, Ng4 ga yo'l bermaslik!",
+      "7... O-O — Qora shohni yashiradi.",
+      "8. Qd2 — 3-qadam: Bh6 bilan kuchli Bg7 filini almashtirishga tayyorgarlik.",
+      "8... Nc6 — Qora barcha donalarni rivojlantiradi.",
+      "9. O-O-O — Uzun rokirovka! Endi ikki shoh qarama-qarshi qanotlarda — keskin hujum poygasi boshlanadi!",
+      "9... d5 — Qora markazda qarshi zarba beradi."
+    ]
+  },
+  {
+    id:"friedliver", cat:"open", lvl:"O'rta", cls:"mid",
+    title:"12. Ikki ot himoyasi — Polerio qarshi hujumi",
+    desc:"4. Ng5 hujumidan qora qanday himoyalanadi? 5... Nxd5? o'rniga to'g'ri 5... Na5! siri.",
+    white:"Oq", black:"Qora (Polerio usuli)",
+    flipped:true, trainSide:"b", trainStart:9,
+    hint:"d5 piyodasini 5... Nxd5?? bilan urmang — 5... Na5! bilan oq filni bezovta qilib tashabbusni oling!",
+    quiz:{
+      q:"4. Ng5 d5 5. exd5 dan keyin qoraning eng to'g'ri va xavfsiz davomi qaysi?",
+      opts:["5... Nxd5?? (ot bilan qayta urish)", "5... Na5! (c4 filiga hujum qilib)", "5... Qxd5 (farzin bilan chiqish)"],
+      ans:1,
+      exp:"5... Na5! bilan qora vaqtinchalik 1 piyodani qurbon qiladi, lekin c4 filini haydab, markazda katta ustunlik oladi!"
+    },
+    pgn:"1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Na5 6. Bb5+ c6 7. dxc6 bxc6 8. Be2 h6 9. Nf3 e4 10. Ne5 Bd6",
+    notes:[
+      "3... Nf6 4. Ng5 da qorani himoya qiladigan asosiy nazariy reja — 5... Na5!",
+      "1. e4 — Markaz.",
+      "1... e5 — Javob.",
+      "2. Nf3 — Rivojlanish.",
+      "2... Nc6 — Himoya.",
+      "3. Bc4 — Italiya fili.",
+      "3... Nf6 — Ikki ot himoyasi.",
+      "4. Ng5 — f7 ga hujum.",
+      "4... d5 — Markaziy kesish.",
+      "5. exd5 — Oq piyodani oldi.",
+      "5... Na5! — Ajoyib nazariy yurish! Qora d5 ni urmasdan c4 filiga hujum qiladi.",
+      "6. Bb5+ — Shoh berish bilan oraliq yurish.",
+      "6... c6 — Qora b7-c6 ni qurbon qilib faol o'yin oladi.",
+      "7. dxc6 — Piyoda olish.",
+      "7... bxc6 — Fil yana hujum ostida.",
+      "8. Be2 — Fil chekinadi.",
+      "8... h6! — Ng5 otini markazdan quvish.",
+      "9. Nf3 — Ot f3 ga qaytadi.",
+      "9... e4! — Hujumni davom ettirib, otni yana haydash!",
+      "10. Ne5 — Ot e5 ga keladi.",
+      "10... Bd6 — Qora rivojlanishda ancha oldinda va piyoda qurboni to'liq oqlangan!"
+    ]
+  },
+  {
+    id:"opposition", cat:"end", lvl:"Yuqori", cls:"pro",
+    title:"13. Piyoda endshpili: Opozitsiya siri",
     desc:"Shoxni piyodadan oldinga o'tkazish va to'g'ri opozitsiya orqali piyodani farzinga chiqarish qonuni.",
     white:"Oq (Endshpil)", black:"Qora (Endshpil)",
+    trainSide:"w", trainStart:0,
+    hint:"Har doim shoxni piyodadan OLDINDA tuting va raqib shoxi bilan 1 katak masofada opozitsiyani ushlang!",
+    quiz:{
+      q:"Piyoda endshpilida shoh qachon g'alaba keltiruvchi 'to'g'ri opozitsiya' holatida bo'ladi?",
+      opts:["Ikki shoh orasida 1 katak qolib, yurish navbati RAQIBDA bo'lganda", "O'zingizning yurish navbatingiz kelganda", "Shoh piyodaning orqasida turganda"],
+      ans:0,
+      exp:"Opozitsiyani EGALLASH — raqib shoxi qarshisiga 1 katak qoldirib o'tib, navbatni raqibga berish demakdir!"
+    },
     pgn:'[SetUp "1"]\n[FEN "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1"]\n\n1. Ke4 Kd6 2. Kf5 Ke7 3. Ke5 Kd7 4. Kf6 Ke8 5. Ke6 Kd8 6. e4 Ke8 7. e5 Kd8 8. Kf7 Kd7 9. e6+ Kd8 10. e7+ Kd7 11. e8=Q+',
     notes:[
-      "Piyoda endshpilida oltin qoida: shox doim piyodadan OLDINDA yurishi va qarama-qarshi turish (opozitsiya) bilan yo'l ochishi kerak.",
-      "1. Ke4! — Opozitsiya! Ikki shoh orasida 1 katak (e5) qoldi va yurish navbati qorada — demak oq ustun!",
-      "1... Kd6 — Qora chekinishga majbur, e5 yoki f5 ga yo'l ochiladi.",
-      "2. Kf5! — Oq shoh bo'sh qolgan o'ng qanotdan oldinga o'tadi.",
-      "2... Ke7 — Qora yo'lni qayta to'sishga harakat qiladi.",
-      "3. Ke5! — Yana to'g'ri opozitsiya! Har safar qora bir chetga suriladi.",
+      "Piyoda endshpilida oltin qoida: shox piyodadan OLDINDA yurishi va opozitsiya bilan yo'l ochishi kerak.",
+      "1. Ke4! — Opozitsiya! Shoxlar orasida e5 katagi va yurish navbati qorada.",
+      "1... Kd6 — Qora chekinishga majbur.",
+      "2. Kf5! — Bo'sh qolgan o'ng qanotdan oldinga chiqish.",
+      "2... Ke7 — Yo'lni to'sish urinishi.",
+      "3. Ke5! — Yana to'g'ri opozitsiya!",
       "3... Kd7 — Qora qanot bo'shatishga majbur.",
-      "4. Kf6! — 6-qatordagi kalit kataklarga kirib borish!",
+      "4. Kf6! — 6-qatordagi kalit kataklarga kirish!",
       "4... Ke8 — Qora e8 ga tushadi.",
-      "5. Ke6! — 6-qator opozitsiyasi! Endi d7/e7/f7 — barchasi oq shoh qo'lida, g'alaba kafolatlangan!",
+      "5. Ke6! — 6-qator opozitsiyasi! G'alaba kafolatlangan!",
       "5... Kd8 — Qora d8 ga suriladi.",
-      "6. e4 — Shoh yo'lni ochib bergach, endi piyodani surish mumkin!",
+      "6. e4 — Endi piyodani surish mumkin!",
       "6... Ke8 — Qora kutishga majbur.",
-      "7. e5 — Piyoda xotirjam oldinga boradi.",
-      "7... Kd8 — Qora oxirgi urinishni qiladi.",
-      "8. Kf7! — Shoh to'g'ridan-to'g'ri e8 chiqish katagini nazoratga oladi.",
-      "8... Kd7 — Qora to'xtata olmaydi.",
+      "7. e5 — Piyoda oldinga boradi.",
+      "7... Kd8 — Oxirgi urinish.",
+      "8. Kf7! — Shox to'g'ridan-to'g'ri e8 chiqish katagini nazoratga oladi!",
+      "8... Kd7 — To'xtata olmaydi.",
       "9. e6+ — Shoh bilan oldinga.",
-      "9... Kd8 — Oxirgi chekinish.",
+      "9... Kd8 — Majburiy chekinish.",
       "10. e7+ — Yana bir qadam qoldi.",
       "10... Kd7 — Yagona katak.",
-      "11. e8=Q+ — Piyoda farzinga aylandi, endshpil oson g'alaba bilan yakunlanadi!"
+      "11. e8=Q+ — Piyoda farzinga aylandi!"
     ]
   },
   {
-    id:"opera", lvl:"Yuqori", cls:"pro",
-    title:"8. Opera partiyasi — Pol Morfi durdonasi",
-    desc:"1858-yil Parijda: tez rivojlanish, markaziy ustunlik va ochiq chiziqlardan foydalanish bo'yicha eng mashhur saboq.",
+    id:"lucena", cat:"end", lvl:"Yuqori", cls:"pro",
+    title:"14. Tura endshpili: Lyusena ko'prigi",
+    desc:"Tura va piyoda vs Tura endshpilining eng asosiy g'alaba texnikasi — 4-qatorda 'ko'prik' qurish!",
+    white:"Oq (Lyusena)", black:"Qora",
+    trainSide:"w", trainStart:0,
+    hint:"Avval turani 4-qatorga (Rd4) chiqarib qo'ying, keyin shoxni piyodadan tushirib oxirida Rb4 bilan shohlarni yoping!",
+    quiz:{
+      q:"Lyusena pozitsiyasida turani nima uchun aynan 4-qatorga (Rd4) olib chiqamiz?",
+      opts:["Shox 4-qatorga tushganda raqib turasining cheksiz shohlarini yopish ('ko'prik') uchun", "b7 piyodasini ortga qaytarish uchun", "Durangga erishish uchun"],
+      ans:0,
+      exp:"4-qatorga qo'yilgan tura (ko'prik) shohimiz b4/c4 ga tushganda raqib shohlarini yopib, b8=Q ga yo'l ochadi!"
+    },
+    pgn:'[SetUp "1"]\n[FEN "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1"]\n\n1. Rd4 Rb2 2. Kc7 Rc2+ 3. Kb6 Rb2+ 4. Kc5 Rc2+ 5. Kb5 Rb2+ 6. Rb4',
+    notes:[
+      "1497-yilda Luis Ramires de Lyusena tasvirlagan mashhur endshpil: oq shoh b7 piyodasiga yo'lni bo'shatishi kerak.",
+      "1. Rd4! — Ko'prik qurish! Tura 4-qatorga chiqib, keyinroq shohlarni to'sishga tayyor turadi.",
+      "1... Rb2 — Qora tura piyodani bog'lab qo'ymoqchi.",
+      "2. Kc7 — Oq shoh b8 katagidan chiqib piyodani qo'riqlaydi.",
+      "2... Rc2+ — Qora orqadan shoh berib boshlaydi.",
+      "3. Kb6 — Shoh pastga tushadi.",
+      "3... Rb2+ — Navbatdagi shoh.",
+      "4. Kc5 — 5-qatorga o'tish.",
+      "4... Rc2+ — Qora shoh berishni to'xtatmaydi.",
+      "5. Kb5! — Shoh 5-qatorda turadi, endi 4-qator ko'prik uchun tayyor!",
+      "5... Rb2+ — Oxirgi shoh.",
+      "6. Rb4! — Lyusena ko'prigi yopildi! Endi shoh berish to'xtadi va b8=Q g'alabani ta'minlaydi!"
+    ]
+  },
+  {
+    id:"square", cat:"end", lvl:"Yuqori", cls:"pro",
+    title:"15. Kvadrat qoidasi va piyoda yorib o'tishi",
+    desc:"Qarama-qarshi 3 ga 3 piyoda pozitsiyasida qanday qilib qurbonlik orqali o'tuvchi piyoda yaratiladi?",
+    white:"Oq", black:"Qora",
+    trainSide:"w", trainStart:0,
+    hint:"O'rtadagi piyodani birinchi surib (1. b6!), keyin qarama-qarshi qanotdan (2. a6!) yorib o'ting!",
+    quiz:{
+      q:"Piyodaning 'kvadrat qoidasi' nimani tezkor hisoblash uchun ishlatiladi?",
+      opts:["Raqib shoxi qochayotgan piyodani yetib uroladimi yoki yo'qmi", "Qaysi burchak oq rangdaligini", "Rokirovka mumkinligini"],
+      ans:0,
+      exp:"Piyodadan chiqish katagigacha chizilgan kvadrat ichiga raqib shoxi kira olsa — yetib oladi; kira olmasa — farzin chiqadi!"
+    },
+    pgn:'[SetUp "1"]\n[FEN "8/ppp5/8/PPP5/8/6k1/8/6K1 w - - 0 1"]\n\n1. b6 cxb6 2. a6 bxa6 3. c6 Kf4 4. c7 Ke5 5. c8=Q',
+    notes:[
+      "3 ga 3 simmetrik piyodalar: oq shoh uzoqda (g1), biroq a5-b5-c5 piyodalari o'z kuchida yorib o'ta oladi!",
+      "1. b6!! — Ajoyib yorib o'tish! Ikki piyodani sindirish uchun markaziy zarba.",
+      "1... cxb6 — Agar 1... axb6 bo'lganda 2. c6! yutar edi.",
+      "2. a6! — Ikkinchi qurbonlik: c5 piyodasi yo'lini tozalash!",
+      "2... bxa6 — Qora urishga majbur.",
+      "3. c6 — O'tuvchi c-piyodasi yo'lga chiqdi! Qora shoh kvadratga kira olmaydi.",
+      "3... Kf4 — Shoh quvib yetishga urinadi.",
+      "4. c7 — Yetib bo'lmaydi!",
+      "4... Ke5 — Oxirgi harakat.",
+      "5. c8=Q — Farzin chiqdi va oq oson yutadi!"
+    ]
+  },
+  {
+    id:"opera", cat:"end", lvl:"Yuqori", cls:"pro",
+    title:"16. Opera partiyasi — Pol Morfi durdonasi",
+    desc:"1858-yil Parijda: tez rivojlanish, markaziy ustunlik va farzin qurboni bo'yicha eng mashhur saboq.",
     white:"Pol Morfi", black:"Gertsog & Graf",
+    trainSide:"w", trainStart:18,
+    hint:"Shoh markazda qolib ketgan: b5 ga ot qurboni bilan devorni yoring va 16. Qb8+!! bilan yakunlang.",
+    quiz:{
+      q:"Opera partiyasida Pol Morfi g'alabasining asosiy strategik siri nima edi?",
+      opts:["Barcha donalarni (otlar, fillar, turalar) tezda o'yinga kiritib markazdagi shohga hujum qilish", "Qanot piyodalarini surib himoyada kutish", "Donalarni almashib endshpilga o'tish"],
+      ans:0,
+      exp:"Qora d8/f8/g8/h8 donalari rivojlanmasdan qolganda, Morfi barcha kuchlarini birlashtirib kombinatsiya qildi."
+    },
     pgn:"1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8#",
     notes:[
-      "1858-yil Parij operasida Pol Morfi tomonidan o'ynalgan shox asar: barcha donalarni tezkor o'yinga kiritish namunasini ko'ring.",
-      "1. e4 — Oq markazni egallaydi.",
-      "1... e5 — Qora markazda javob qaytaradi.",
+      "1858-yil Parij operasida Pol Morfi tomonidan o'ynalgan shox asar.",
+      "1. e4 — Markaz.",
+      "1... e5 — Javob.",
       "2. Nf3 — Tempi bilan hujum.",
-      "2... d6 — Filidor himoyasi (biroz passiv).",
-      "3. d4 — Morfi darhol markazni yoradi!",
-      "3... Bg4 — Fil otni bog'laydi.",
-      "4. dxe5 — Markaziy piyodalar almashinuvi.",
-      "4... Bxf3 — Qora rivojlangan otini filga beradi (4... dxe5 bo'lganda f8 fil yopiq qolardi).",
-      "5. Qxf3 — Farzin tempo bilan rivojlanadi va f7 ga ko'z tikadi.",
-      "5... dxe5 — Markaz teng, lekin oqda rivojlanish ustunligi bor.",
-      "6. Bc4 — Ikkinchi zarba: f7 ga qaratilgan kuchli batareya.",
-      "6... Nf6 — Qora b7 ni emas, e4/mat xavfini yopadi.",
-      "7. Qb3 — Ikki yoqlama zarba: ham f7, ham b7 katagiga hujum!",
-      "7... Qe7 — Qora ikkala katakni noqulay tarzda himoya qiladi (f8 fili qamalib qoldi).",
-      "8. Nc3 — Rivojlanish! Morfi oddiy b7 piyodasidan ko'ra donalar faolligini ustun qo'yadi.",
+      "2... d6 — Filidor himoyasi.",
+      "3. d4 — Markazni yorish.",
+      "3... Bg4 — Bog'lash.",
+      "4. dxe5 — Almashinuv.",
+      "4... Bxf3 — Ot va fil almashinuvi.",
+      "5. Qxf3 — Farzin f7 ga ko'z tikadi.",
+      "5... dxe5 — Markaz teng.",
+      "6. Bc4 — f7 ga kuchli batareya.",
+      "6... Nf6 — Yopish.",
+      "7. Qb3 — Ham f7, ham b7 ga hujum!",
+      "7... Qe7 — Noqulay himoya.",
+      "8. Nc3 — Rivojlanish!",
       "8... c6 — b7 ni to'sish.",
-      "9. Bg5 — Hamma donalar ishda! Qora shoh hali ham markazda.",
-      "9... b5? — Qora filni quvib vaqt yutmoqchi, lekin bu markazni yanada zaiflashtiradi.",
-      "10. Nxb5!! — Ajoyib qurbonlik! Oq himoya devorini yorib, shohni ochiqda qoldiradi.",
-      "10... cxb5 — Otni olishga majbur.",
-      "11. Bxb5+ — Shoh berish bilan d7 otini ham bog'laydi!",
+      "9. Bg5 — Hamma donalar hujumda!",
+      "9... b5? — Xato! Markaz yanada zaiflashdi.",
+      "10. Nxb5!! — Ajoyib ot qurboni! Shohni ochiqda qoldirish.",
+      "10... cxb5 — Olishga majbur.",
+      "11. Bxb5+ — Shoh bilan d7 otini bog'lash!",
       "11... Nbd7 — Yagona yopish.",
-      "12. O-O-O! — Uzun rokirovka bilan tura ham darhol d-ustuniga zarba tayyorlaydi.",
-      "12... Rd8 — Qora d7 ni qo'llab-quvvatlaydi.",
-      "13. Rxd7!! — Chiroyli tura qurboni: asosiy himoyachilarni yo'q qilish!",
+      "12. O-O-O! — Tura ham d-ustuniga kiradi!",
+      "12... Rd8 — Qo'llab-quvvatlash.",
+      "13. Rxd7!! — Chiroyli tura qurboni!",
       "13... Rxd7 — Majburiy javob.",
-      "14. Rd1 — Zaxira tura ham d-ustuniga kiradi — barcha oq donalar hujumda!",
-      "14... Qe6 — Qora bog'lashdan qochib farzin almashishga urinadi.",
-      "15. Bxd7+ — Fil bilan shoh berib, farzin almashinuviga yo'l bermaydi.",
-      "15... Nxd7 — Qora ot bilan oladi.",
-      "16. Qb8+!! — Tarixdagi eng mashhur farzin qurboni! Shohni jalb qilish (deflection).",
-      "16... Nxb8 — Ot farzinni olishga majbur, d8 katagini bo'shatadi.",
-      "17. Rd8# — Sof tura mati! Qora g8/h8 donalari o'yinga kirmasdan o'yin tugadi."
+      "14. Rd1 — Zaxira tura ham jangda!",
+      "14... Qe6 — Farzin almashishga urinish.",
+      "15. Bxd7+ — Shoh berib almashinuvga yo'l bermaslik.",
+      "15... Nxd7 — Ot bilan olish.",
+      "16. Qb8+!! — Tarixdagi eng mashhur farzin qurboni!",
+      "16... Nxb8 — Ot d8 ni bo'shatishga majbur.",
+      "17. Rd8# — Sof tura mati!"
     ]
   }
 ];
@@ -4157,13 +4620,33 @@ function renderLearnModal(){
   if(tl) tl.classList.toggle("active", S.learnTab === "lessons");
   if(tb) tb.classList.toggle("active", S.learnTab === "books");
   if(S.learnTab === "lessons"){
-    let h = `<div class="learn-grid">`;
-    LESSONS.forEach(l => {
+    const doneIds = Object.keys(S.doneLessons).filter(k => S.doneLessons[k] && S.doneLessons[k].stars > 0);
+    const totalStars = doneIds.reduce((a, k) => a + (S.doneLessons[k].stars || 0), 0);
+    const maxStars = LESSONS.length * 3;
+    const pct = Math.round(doneIds.length / LESSONS.length * 100);
+    const catsHtml = LESSON_CATS.map(c =>
+      `<button class="cat-btn${S.learnCat === c.id ? " active" : ""}" data-cat="${c.id}">${esc(c.label)}</button>`
+    ).join("");
+    let h = `<div class="acad-bar">` +
+      `<div class="acad-stats"><span>✅ Tugallangan: <b>${doneIds.length} / ${LESSONS.length}</b></span>` +
+      `<div class="acad-prog"><div style="width:${pct}%"></div></div>` +
+      `<span>⭐ Ball: <b>${totalStars} / ${maxStars}</b></span></div>` +
+      `<div class="cat-group">${catsHtml}</div>` +
+      `</div>`;
+    const list = S.learnCat === "all" ? LESSONS : LESSONS.filter(l => l.cat === S.learnCat);
+    h += `<div class="learn-grid">`;
+    list.forEach(l => {
+      const prog = S.doneLessons[l.id];
+      const starsStr = prog && prog.stars ? "⭐".repeat(prog.stars) : "";
       h += `<div class="learn-card">` +
-        `<span class="lvl-tag ${l.cls}">${esc(l.lvl)}</span>` +
+        `<div class="card-top"><span class="lvl-tag ${l.cls}">${esc(l.lvl)}</span>` +
+        (starsStr ? `<span class="star-pill">${starsStr}${prog.quiz ? " · 🧠" : ""}</span>` : "") + `</div>` +
         `<h3>${esc(l.title)}</h3>` +
         `<p>${esc(l.desc)}</p>` +
-        `<button class="primary" data-lesson="${esc(l.id)}">▶ Taxtada o'rganish</button>` +
+        `<div class="btns" style="margin-top:4px">` +
+          `<button class="primary" data-practice="${esc(l.id)}">🎯 Mashq qilish</button>` +
+          `<button data-lesson="${esc(l.id)}">📖 Nazariya</button>` +
+        `</div>` +
       `</div>`;
     });
     h += `</div>`;
@@ -4216,7 +4699,41 @@ function renderLearnModal(){
     `<a href="https://uzchess.uz/" target="_blank" rel="noopener noreferrer">Uzchess.uz ↗</a></div>`;
   body.innerHTML = h;
 }
-async function loadLesson(id){
+function advanceOpponentInPractice(){
+  if(!S.lesson || !S.practice.active) return;
+  const side = S.lesson.trainSide || "w";
+  while(S.idx < S.moves.length && S.moves[S.idx].color !== side){
+    S.idx++;
+  }
+}
+function givePracticeHint(){
+  if(!S.lesson || !S.practice.active || S.practice.done || S.idx >= S.moves.length) return;
+  S.practice.hints++;
+  S.practice.hintLevel = Math.min(2, S.practice.hintLevel + 1);
+  renderAll(false);
+}
+function revealPracticeMove(){
+  if(!S.lesson || !S.practice.active || S.practice.done || S.idx >= S.moves.length) return;
+  S.practice.hints += 2;
+  const mv = S.moves[S.idx];
+  applyUserMove(mv.from, mv.to, mv.promotion);
+}
+function answerLessonQuiz(optIdx){
+  if(!S.lesson || !S.lesson.quiz) return;
+  S.practice.quizAns = optIdx;
+  if(optIdx === S.lesson.quiz.ans){
+    saveLessonProgress(S.lesson.id, {quiz:true});
+  }
+  renderMoveInfo();
+}
+function nextLesson(){
+  if(!S.lesson) return;
+  const idx = LESSONS.findIndex(x => x.id === S.lesson.id);
+  if(idx >= 0 && idx + 1 < LESSONS.length){
+    loadLesson(LESSONS[idx + 1].id, S.practice.active);
+  }
+}
+async function loadLesson(id, practiceMode){
   const les = LESSONS.find(l => l.id === id);
   if(!les) return;
   stopAutoDemo();
@@ -4235,24 +4752,45 @@ async function loadLesson(id){
   S.game = {
     white:{username:les.white || "Oq (Darslik)", rating:"", result:""},
     black:{username:les.black || "Qora (Darslik)", rating:"", result:""},
-    time_class:"darslik", rules:"chess", pgn:les.pgn
+    time_class: practiceMode ? "mashq rejimi" : "darslik",
+    rules:"chess", pgn:les.pgn
   };
   S.fens = parsed.fens;
   S.moves = parsed.moves;
   S.evals = new Array(S.fens.length).fill(null);
   S.info = [];
-  S.idx = les.startIdx != null ? Math.min(les.startIdx, S.moves.length) : 0;
   S.flipped = !!les.flipped;
   S.sel = null;
   S.warnMsg = "";
   S.onlyErrors = false;
+  const isPrac = !!practiceMode;
+  S.idx = isPrac ? Math.min(les.trainStart || 0, S.moves.length) : Math.min(les.startIdx || 0, S.moves.length);
+  const sideLabel = (les.trainSide || "w") === "b" ? "Qora" : "Oq";
+  S.practice = {
+    active: isPrac,
+    mistakes: 0, hints: 0, hintLevel: 0,
+    feedback: isPrac ? `🎯 Topshiriq: ${sideLabel} donalar bilan eng to'g'ri yurishni taxtada toping!` : "",
+    feedbackType: isPrac ? "wait" : "",
+    done: false,
+    quizAns: null
+  };
+  if(isPrac){
+    advanceOpponentInPractice();
+    if(S.idx >= S.moves.length) S.practice.done = true;
+  }
   $("gameSel").disabled = true;
   updateModeButtons();
   closeLearn();
   renderAll(true);
-  setMsg("🎓 Darslik yuklandi: " + les.title + " — ▶ tugmasi bilan qadamba-qadam o'rganing.");
-  const depth = +$("depth").value;
-  await analyzeLoadedPositions(run, depth, "Darslik tahlili tayyor ✓", false);
+  setMsg(isPrac
+    ? `🎯 Mashq yuklandi: ${les.title} — to'g'ri yurishni taxtada suring!`
+    : `🎓 Darslik yuklandi: ${les.title} — ▶ tugmasi bilan qadamba-qadam o'rganing.`);
+  if(!isPrac){
+    const depth = +$("depth").value;
+    await analyzeLoadedPositions(run, depth, "Darslik tahlili tayyor ✓", false);
+  } else {
+    setProgress(1, 1, `Mashq faol: ${S.idx} / ${S.moves.length} qadam`);
+  }
 }
 function openBookReader(id){
   S.learnTab = "books";
@@ -4299,8 +4837,12 @@ $("learnClose").onclick = closeLearn;
 $("tabLessons").onclick = () => { S.learnTab = "lessons"; S.openBook = null; renderLearnModal(); };
 $("tabBooks").onclick = () => { S.learnTab = "books"; renderLearnModal(); };
 $("learnBody").addEventListener("click", e => {
+  const cbtn = e.target.closest("button[data-cat]");
+  if(cbtn){ S.learnCat = cbtn.dataset.cat; renderLearnModal(); return; }
+  const pbtn = e.target.closest("button[data-practice]");
+  if(pbtn){ loadLesson(pbtn.dataset.practice, true); return; }
   const lbtn = e.target.closest("button[data-lesson]");
-  if(lbtn){ loadLesson(lbtn.dataset.lesson); return; }
+  if(lbtn){ loadLesson(lbtn.dataset.lesson, false); return; }
   const obtn = e.target.closest("button[data-openbook]");
   if(obtn){ openBookReader(obtn.dataset.openbook); return; }
   const dbtn = e.target.closest("button[data-dlbook]");
@@ -4321,7 +4863,7 @@ $("depth").onchange = () => {
     S.info = [];
     renderAll(false);
     triggerLiveAnalysis();
-  } else if(S.lesson) loadLesson(S.lesson.id);
+  } else if(S.lesson) loadLesson(S.lesson.id, S.practice.active);
   else if(S.game) analyzeGame(S.game);
 };
 $("bFirst").onclick = () => goto(0);
@@ -4337,6 +4879,8 @@ $("moves").addEventListener("click", e => {
   const b = e.target.closest("button[data-i]"); if(b) goto(+b.dataset.i);
 });
 $("moveInfo").addEventListener("click", e => {
+  const qbtn = e.target.closest("button[data-qopt]");
+  if(qbtn){ answerLessonQuiz(+qbtn.dataset.qopt); return; }
   const stepBtn = e.target.closest("button[data-vstep]");
   if(stepBtn){ jumpVarStep(+stepBtn.dataset.vstep); return; }
   const b = e.target.closest("button[data-act]"); if(!b) return;
@@ -4345,6 +4889,11 @@ $("moveInfo").addEventListener("click", e => {
   else if(act === "vprev") stepVar(-1);
   else if(act === "vnext") stepVar(1);
   else if(act === "toggleplay") toggleAutoDemo();
+  else if(act === "ltheory"){ if(S.lesson) loadLesson(S.lesson.id, false); }
+  else if(act === "lpractice"){ if(S.lesson) loadLesson(S.lesson.id, true); }
+  else if(act === "lhint") givePracticeHint();
+  else if(act === "lreveal") revealPracticeMove();
+  else if(act === "lnext") nextLesson();
   else if(act === "replay"){
     if(S.v){ S.v.cursor = 1; renderAll(false); ensureVarEval(); startAutoDemo(); }
   }
@@ -4391,6 +4940,7 @@ document.addEventListener("keydown", e => {
 
 try{ if(typeof location !== "undefined" && location.hostname === "appassets.androidplatform.net" && $("apkBtn")) $("apkBtn").style.display = "none"; }catch(e){}
 try{
+  loadLessonProgress();
   const savedTheme = localStorage.getItem("ca_theme");
   if(savedTheme) setTheme(savedTheme);
   if(localStorage.getItem("ca_3d") === "1") set3D(true);
