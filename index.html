@@ -20,6 +20,10 @@ button{cursor:pointer;transition:background .12s,border-color .12s}
 button:hover:not(:disabled){border-color:#69655f;background:#3b3733}
 button.primary{background:var(--accent);border-color:var(--accent);color:#10150a;font-weight:600}
 button.primary:hover:not(:disabled){background:#8ec555;border-color:#8ec555}
+button.active-mode{background:#34568b;border-color:#5b8cff;color:#fff;font-weight:600}
+button.watching{background:rgba(217,68,59,.2);border-color:#ef4444;color:#ffd0cd;font-weight:600}
+@keyframes pulseDot{0%,100%{opacity:1}50%{opacity:.25}}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:6px;vertical-align:1px;animation:pulseDot 1.2s infinite}
 button:disabled{opacity:.45;cursor:default}
 #gameSel{max-width:100%;min-width:200px;flex:1 1 260px}
 main{display:grid;grid-template-columns:auto minmax(380px,1fr);gap:18px;padding:16px;max-width:1280px;margin:0 auto;align-items:start}
@@ -150,6 +154,8 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
     <option value="16">Juda chuqur (depth 16)</option>
   </select>
   <button id="go" class="primary">Analiz qilish</button>
+  <button id="bWatch" title="Chess.com'da o'yiningiz tugashi bilan avtomatik yuklab analiz qiladi">📡 Live kuzatuv</button>
+  <button id="bFree" title="Bo'sh taxtada boshidan o'zingiz yurib jonli Stockfish tahlilini ko'ring">♟️ Erkin jonli taxta</button>
   <select id="gameSel" disabled><option>O'yinlar ro'yxati</option></select>
 </header>
 <div id="msg" class="muted">chess.com username kiriting — oxirgi o'yin avtomatik analiz qilinadi.</div>
@@ -2044,7 +2050,10 @@ const S = {
   // variant / namoyish rejimi: {base, returnIdx, mode, title, fens, moves, evals, cursor}
   v:null, sel:null, vrun:0, vbusy:Promise.resolve(), engine2:null,
   pendingPromo:null, drag:null, warnMsg:"", warnTimer:null,
-  demoTimer:null, onlyErrors:false
+  demoTimer:null, onlyErrors:false,
+  // 2 ta jonli rejim holati
+  freeMode:false, freeRun:0,
+  watching:false, watchTimer:null, lastWatchedKey:""
 };
 
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -2225,8 +2234,8 @@ function stepsToPills(fen, pv, maxPlies){
   return `<div class="move-pill-row">${pills.join("")}</div>`;
 }
 
-async function fetchJSON(url){
-  const r = await fetch(url);
+async function fetchJSON(url, noStore){
+  const r = await fetch(url, noStore ? {cache:"no-store"} : undefined);
   if(r.status === 404) throw new Error("Topilmadi (404). Username to'g'rimi?");
   if(r.status === 429) throw new Error("chess.com so'rovlarni cheklab qo'ydi (429). Biroz kuting.");
   if(!r.ok) throw new Error("chess.com xatosi: HTTP " + r.status);
@@ -2234,12 +2243,15 @@ async function fetchJSON(url){
 }
 
 /* ---------- chess.com'dan o'yinlar ---------- */
-async function loadGames(user){
-  const a = await fetchJSON(API + encodeURIComponent(user.toLowerCase()) + "/games/archives");
+function gameKey(g){
+  return g ? ((g.url || "") + "_" + (g.end_time || "")) : "";
+}
+async function loadGames(user, noStore){
+  const a = await fetchJSON(API + encodeURIComponent(user.toLowerCase()) + "/games/archives", noStore);
   if(!a.archives || !a.archives.length) throw new Error("Bu foydalanuvchida o'yinlar yo'q.");
   let games = [];
   for(const url of a.archives.slice().reverse()){
-    const m = await fetchJSON(url);
+    const m = await fetchJSON(url, noStore);
     games = games.concat(m.games || []);
     if(games.length >= MAX_GAMES) break;
   }
@@ -2550,7 +2562,7 @@ function renderBoard(){
     if(S.sel === name) cls += " sel";
     if(isCheckedKing) cls += " chk";
     if(legal[name]) cls += " " + legal[name] + " can-move";
-    else if(S.fens.length && p && ((isWhitePiece ? "w" : "b") === turn || (!S.v && S.idx > 0))) cls += " can-grab";
+    else if(p && ((isWhitePiece ? "w" : "b") === turn || (!S.fens.length && isWhitePiece) || (!S.v && S.idx > 0))) cls += " can-grab";
     let inner = "";
     if(f === 0) inner += `<i class="r">${8-rr}</i>`;
     if(r === 7) inner += `<i class="f">${"abcdefgh"[ff]}</i>`;
@@ -2682,17 +2694,30 @@ function tagHtml(inf){
   return `<span class="tag t-${c.css}">${c.label}${c.sym ? " " + c.sym : ""}</span>`;
 }
 
+function freeControlsHtml(e){
+  if(!S.freeMode || S.v) return "";
+  return `<div class="btns">` +
+    (e && e.best ? `<button data-act="freengine" class="primary">🤖 Engine javobini o'ynatish</button>` : "") +
+    `<button data-act="freereset">🆕 Taxtani boshidan boshlash</button></div>`;
+}
+
 function renderMoveInfo(){
   const box = $("moveInfo");
   if(!S.fens.length){
-    box.innerHTML = `<div class="muted">Analiz boshlangach, har bir xato yurishning sababi, raqib tahdidi va eng yaxshi javob shu yerda tushunarli tilda ko'rsatiladi.</div>`;
+    box.innerHTML = `<div class="muted">Chess.com username kiriting yoki <b>♟️ Erkin jonli taxta</b> rejimida istalgan toshni surib real-time Stockfish tahlilini ko'ring.</div>` +
+      `<div class="btns"><button data-act="freestart" class="primary">♟️ Erkin jonli taxtada boshlash</button></div>`;
     return;
   }
   if(S.v){ box.innerHTML = varInfoHtml(); return; }
   const e = S.evals[S.idx];
   if(S.idx === 0){
-    box.innerHTML = `<div class="big">Boshlang'ich pozitsiya</div><div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b></div>` +
-      `<div class="exp-card what"><h3>📌 Boshlash uchun</h3><p>Keyingi yurishga o'tish uchun <b>▶</b> (yoki klaviaturada <b>→</b>) tugmasini bosing, yoki o'ng tomondagi yurishlar ro'yxatidan biror xatoni tanlang.</p></div>` + NOTE;
+    const ttl = S.freeMode ? "Erkin jonli taxta" : "Boshlang'ich pozitsiya";
+    const sub = S.freeMode
+      ? "Taxtada istalgan oq donani bosib yoki sudrab yuring — Stockfish har bir yurishingizni darhol tahlil qiladi."
+      : "Keyingi yurishga o'tish uchun <b>▶</b> (yoki klaviaturada <b>→</b>) tugmasini bosing, yoki yurishlar ro'yxatidan biror xatoni tanlang.";
+    box.innerHTML = `<div class="big">${ttl}</div><div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b></div>` +
+      `<div class="exp-card what"><h3>📌 Boshlash uchun</h3><p>${sub}</p></div>` +
+      freeControlsHtml(e) + NOTE;
     return;
   }
   const i = S.idx - 1, m = S.moves[i], inf = S.info[i], e0 = S.evals[i];
@@ -2722,7 +2747,7 @@ function renderMoveInfo(){
            `<div><button class="act-btn best" data-act="playbest">▶ Engine variantini taxtada ko'rish</button></div></div>`;
     }
   }
-  return (box.innerHTML = h + NOTE);
+  return (box.innerHTML = h + freeControlsHtml(e) + NOTE);
 }
 
 function varInfoHtml(){
@@ -2859,6 +2884,7 @@ function goto(i){
   S.warnMsg = "";
   S.idx = Math.max(0, Math.min(S.fens.length - 1, i));
   renderBoard(); renderEvalBar(); renderMoveInfo(); renderMoves(true); renderGraph();
+  if(S.freeMode && !S.evals[S.idx]) triggerLiveAnalysis();
 }
 function gotoNextMistake(dir){
   if(!S.fens.length) return;
@@ -2978,10 +3004,34 @@ function applyUserMove(from, to, promo){
   const uci = from + to + (promo || "");
   if(!S.v && S.idx < S.moves.length && S.moves[S.idx].uci === uci){
     goto(S.idx + 1);
+    if(S.freeMode) triggerLiveAnalysis();
     return;
   }
   if(S.v && !S.v.moves.length && S.v.base < S.moves.length && S.moves[S.v.base].uci === uci){
     goto(S.v.base + 1);
+    if(S.freeMode) triggerLiveAnalysis();
+    return;
+  }
+  if(!S.v && S.freeMode){
+    if(S.idx < S.moves.length){
+      S.fens = S.fens.slice(0, S.idx + 1);
+      S.moves = S.moves.slice(0, S.idx);
+      S.evals = S.evals.slice(0, S.idx + 1);
+    }
+    const ch = new Chess(S.fens[S.idx]);
+    const m = ch.move({from, to, promotion:promo});
+    if(!m) return;
+    S.fens.push(ch.fen());
+    S.moves.push({
+      san:m.san, from:m.from, to:m.to, uci:m.from+m.to+(m.promotion||""),
+      color:m.color, flags:m.flags, piece:m.piece, captured:m.captured, promotion:m.promotion
+    });
+    S.evals.push(null);
+    S.idx = S.moves.length;
+    S.sel = null; S.warnMsg = "";
+    computeInfo();
+    renderAll(true);
+    triggerLiveAnalysis();
     return;
   }
   if(S.v && S.v.cursor < S.v.moves.length && S.v.moves[S.v.cursor].uci === uci){
@@ -3135,8 +3185,7 @@ function enterRetryMode(sq, pointerInfo){
 function handleBoardDown(sq, x, y, pointerId){
   if(S.pendingPromo) return;
   if(!S.fens.length){
-    showTurnWarn("Avval yuqoriga chess.com username kiriting va 'Analiz qilish' tugmasini bosing.");
-    return;
+    startFreeBoard();
   }
   const c = new Chess(curFen());
   if(S.sel && S.sel !== sq){
@@ -3295,6 +3344,136 @@ function nextAnalysisIndex(){
   return -1;
 }
 
+/* ---------- 2 ta jonli rejim: Live kuzatuv va Erkin jonli taxta ---------- */
+function updateModeButtons(){
+  const w = $("bWatch"), f = $("bFree");
+  if(w){
+    w.className = S.watching ? "watching" : "";
+    w.innerHTML = S.watching ? '<span class="live-dot"></span>Kuzatilmoqda (to\'xtatish)' : '📡 Live kuzatuv';
+  }
+  if(f) f.className = S.freeMode ? "active-mode" : "";
+}
+function stopWatch(){
+  if(S.watchTimer){ clearInterval(S.watchTimer); S.watchTimer = null; }
+  S.watching = false;
+  updateModeButtons();
+}
+async function pollLatestGame(initial){
+  if(!S.watching || !S.user) return;
+  try{
+    const games = await loadGames(S.user, true);
+    if(!S.watching) return;
+    const latest = games[0], key = gameKey(latest);
+    if(initial && !S.lastWatchedKey){
+      S.lastWatchedKey = key;
+      if(!S.game || gameKey(S.game) !== key){
+        S.games = games;
+        fillGameSelect();
+        await analyzeGame(latest);
+      } else {
+        setMsg(`📡 Live kuzatuv yoqilgan (${S.user}) — o'yin tugashini kutmoqda (har 12 soniyada tekshiriladi)…`);
+      }
+      return;
+    }
+    if(key && key !== S.lastWatchedKey){
+      S.lastWatchedKey = key;
+      S.games = games;
+      fillGameSelect();
+      setMsg("🆕 Yangi tugagan o'yin topildi! Avtomatik analiz boshlanmoqda…");
+      await analyzeGame(latest);
+    }
+  }catch(e){
+    if(S.watching) setMsg("📡 Kuzatuv xatosi: " + (e.message || e), true);
+  }
+}
+function toggleWatch(){
+  if(S.watching){
+    stopWatch();
+    setMsg("📡 Live kuzatuv to'xtatildi.");
+    return;
+  }
+  const user = ($("user").value || S.user || "").trim();
+  if(!user){
+    setMsg("📡 Live kuzatuv uchun avval chess.com username kiriting.", true);
+    $("user").focus();
+    return;
+  }
+  S.user = user;
+  try{ localStorage.setItem("ca_user", user); }catch(e){}
+  S.watching = true;
+  S.lastWatchedKey = (!S.freeMode && S.game && (S.game.url || S.game.end_time)) ? gameKey(S.game) : "";
+  updateModeButtons();
+  setMsg(`📡 Live kuzatuv yoqildi (${user}) — chess.com'dagi o'yin tugashi bilan avtomatik analiz boshlanadi.`);
+  pollLatestGame(true);
+  S.watchTimer = setInterval(() => pollLatestGame(false), 12000);
+}
+
+function startFreeBoard(){
+  stopAutoDemo();
+  closePromoModal();
+  exitVar(true);
+  S.run++;
+  if(S.engine) S.engine.stop();
+  S.freeRun++;
+  if(S.engine2) S.engine2.stop();
+  S.freeMode = true;
+  S.game = {
+    white:{username:"Oq (Jonli taxta)", rating:"", result:""},
+    black:{username:"Qora (Jonli taxta)", rating:"", result:""},
+    time_class:"erkin jonli tahlil", rules:"chess"
+  };
+  S.fens = [new Chess().fen()];
+  S.moves = [];
+  S.evals = [null];
+  S.info = [];
+  S.idx = 0;
+  S.flipped = false;
+  S.sel = null;
+  S.warnMsg = "";
+  $("gameSel").disabled = true;
+  updateModeButtons();
+  renderAll(true);
+  setMsg("♟️ Erkin jonli taxta faol — istalgan toshni suring, Stockfish har bir yurishni darhol baholaydi.");
+  triggerLiveAnalysis();
+}
+
+async function triggerLiveAnalysis(){
+  if(!S.freeMode) return;
+  const tok = ++S.freeRun;
+  if(S.engine) S.engine.stop();
+  await S.busy;
+  if(!S.freeMode || tok !== S.freeRun) return;
+  let resolveBusy;
+  S.busy = new Promise(r => resolveBusy = r);
+  try{
+    setProgress(0, 1, S.engine ? "Jonli tahlil qilinmoqda…" : "Stockfish yuklanmoqda (~1 MB)…");
+    await ensureEngine();
+    const depth = +$("depth").value;
+    while(S.freeMode && tok === S.freeRun){
+      const i = nextAnalysisIndex();
+      if(i < 0) break;
+      const fen = S.fens[i];
+      const ev = await evalPos(fen, depth, S.engine);
+      if(!S.freeMode || tok !== S.freeRun || S.fens[i] !== fen) break;
+      S.evals[i] = ev;
+      computeInfo();
+      const done = S.evals.filter(Boolean).length, n = S.fens.length;
+      const curEv = S.evals[S.idx];
+      setProgress(done, n, curEv ? `Jonli baho: ${fmtEval(curEv)} (depth ${depth})` : `Jonli tahlil: ${done}/${n}`);
+      renderEvalBar(); renderGraph(); renderMoves(false); playerNames(); renderSummary(); renderControls();
+      if(!S.v && (i === S.idx || i === S.idx - 1) && !S.drag){
+        renderBoard();
+        renderMoveInfo();
+      }
+    }
+  }catch(e){
+    setMsg("Jonli tahlil xatosi: " + e.message, true);
+    setProgress(0, 1, "Tahlil xatosi");
+  }finally{
+    resolveBusy();
+  }
+}
+
 /* ---------- Asosiy analiz ---------- */
 function setProgress(done, total, text){
   $("bar").style.width = (total ? done/total*100 : 0) + "%";
@@ -3310,6 +3489,9 @@ async function ensureEngine(){
 }
 
 async function analyzeGame(g){
+  S.freeMode = false;
+  S.freeRun++;
+  updateModeButtons();
   const run = ++S.run;
   exitVar(true);
   if(S.engine) S.engine.stop();
@@ -3376,6 +3558,7 @@ async function start(){
     S.games = await loadGames(user);
     try{ localStorage.setItem("ca_user", user); }catch(e){}
     fillGameSelect();
+    if(S.watching && S.games.length) S.lastWatchedKey = gameKey(S.games[0]);
     $("go").disabled = false;
     await analyzeGame(S.games[0]);
   }catch(e){
@@ -3387,9 +3570,18 @@ async function start(){
 
 /* ---------- Hodisalar ---------- */
 $("go").onclick = start;
+$("bWatch").onclick = toggleWatch;
+$("bFree").onclick = startFreeBoard;
 $("user").addEventListener("keydown", e => { if(e.key === "Enter") start(); });
 $("gameSel").onchange = e => analyzeGame(S.games[+e.target.value]);
-$("depth").onchange = () => { if(S.game) analyzeGame(S.game); };
+$("depth").onchange = () => {
+  if(S.freeMode){
+    S.evals = new Array(S.fens.length).fill(null);
+    S.info = [];
+    renderAll(false);
+    triggerLiveAnalysis();
+  } else if(S.game) analyzeGame(S.game);
+};
 $("bFirst").onclick = () => goto(0);
 $("bPrev").onclick = () => S.v ? stepVar(-1) : goto(S.idx - 1);
 $("bNext").onclick = () => S.v ? stepVar(1) : goto(S.idx + 1);
@@ -3413,6 +3605,11 @@ $("moveInfo").addEventListener("click", e => {
   else if(act === "toggleplay") toggleAutoDemo();
   else if(act === "replay"){
     if(S.v){ S.v.cursor = 1; renderAll(false); ensureVarEval(); startAutoDemo(); }
+  }
+  else if(act === "freestart" || act === "freereset") startFreeBoard();
+  else if(act === "freengine"){
+    const ev = S.evals[S.idx];
+    if(ev && ev.best) applyUserMove(ev.best.slice(0,2), ev.best.slice(2,4), ev.best[4]);
   }
   else if(act === "engine"){
     const ev = curEval();
@@ -3449,6 +3646,7 @@ document.addEventListener("keydown", e => {
   else if(e.key === "f" || e.key === "F"){ S.flipped = !S.flipped; renderAll(false); }
 });
 
+updateModeButtons();
 if(!loadGameCache()){
   try{ const u = localStorage.getItem("ca_user"); if(u) $("user").value = u; }catch(e){}
   renderBoard();
