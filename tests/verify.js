@@ -1,0 +1,436 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const rootDir = path.resolve(__dirname, "..");
+const htmlPath = path.join(rootDir, "chess-analyzer.html");
+const indexPath = path.join(rootDir, "index.html");
+const chessPath = path.join(rootDir, "chess.js");
+const academyPath = path.join(rootDir, "academy-data.js");
+
+const html = fs.readFileSync(htmlPath, "utf8");
+const indexHtml = fs.readFileSync(indexPath, "utf8");
+assert.strictEqual(html, indexHtml, "index.html must match chess-analyzer.html");
+assert(fs.existsSync(chessPath), "chess.js must exist alongside HTML");
+assert(fs.existsSync(academyPath), "academy-data.js must exist alongside HTML");
+
+const chessCode = fs.readFileSync(chessPath, "utf8");
+const academyCode = fs.readFileSync(academyPath, "utf8");
+
+// 1. Check critical embedded payloads & clean external script tags
+assert(html.includes('src="./chess.js"'), "HTML loads ./chess.js");
+assert(html.includes('src="./academy-data.js"'), "HTML loads ./academy-data.js");
+assert(html.includes('id="sf-src"'), "#sf-src must be preserved");
+const sfMatch = html.match(/<script type="text\/plain" id="sf-src">([\s\S]*?)<\/script>/);
+assert(sfMatch && sfMatch[1].length > 20000 && sfMatch[1].includes("Stockfish.js 19"), "Stockfish 19 loader must be embedded in #sf-src");
+
+const inlineScripts = [];
+const scriptRegex = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/g;
+let m;
+while ((m = scriptRegex.exec(html)) !== null) {
+  const attrs = m[1] || "";
+  if (!attrs.includes('type="text/plain"') && !attrs.includes("src=")) {
+    inlineScripts.push(m[2]);
+  }
+}
+assert.strictEqual(inlineScripts.length, 1, "Expected 1 inline executable <script> block (app.js)");
+
+// Check accuracy & spelling fixes across data & HTML
+assert(!academyCode.includes("17-jahon") && !html.includes("17-jahon"), "Removed inaccurate '17-jahon' claim");
+assert(!academyCode.includes("1497-yil") && !html.includes("1497-yil"), "Removed inaccurate '1497-yil Lucena' claim");
+assert(!academyCode.includes("kitobxon.com") && !html.includes("kitobxon.com"), "Removed dead kitobxon.com URL");
+assert(!/\bshox/i.test(academyCode), "Standardized 'shoh' spelling in academy-data.js");
+
+// 2. Build minimal DOM mock for running the app script in VM
+function makeEl(id) {
+  const listeners = {};
+  const cls = new Set();
+  return {
+    id,
+    value: "14",
+    disabled: false,
+    textContent: "",
+    _innerHTML: "",
+    style: {},
+    dataset: {},
+    className: "",
+    scrollTop: 0,
+    offsetTop: 100,
+    clientHeight: 200,
+    classList: {
+      add: (...c) => c.forEach(x => cls.add(x)),
+      remove: (...c) => c.forEach(x => cls.delete(x)),
+      contains: c => cls.has(c),
+      toggle: (c, force) => {
+        const on = force !== undefined ? !!force : !cls.has(c);
+        on ? cls.add(c) : cls.delete(c);
+        return on;
+      }
+    },
+    addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild: () => {},
+    removeChild: () => {},
+    click: () => {},
+    closest: () => null,
+    getBoundingClientRect: () => ({left:0, top:0, width:400, height:400, right:400, bottom:400}),
+    scrollIntoView: () => { ctx.__scrollIntoViewCalls = (ctx.__scrollIntoViewCalls || 0) + 1; },
+    focus: () => {},
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); },
+    offsetWidth: 50
+  };
+}
+const elems = {};
+const getEl = id => (elems[id] = elems[id] || makeEl(id));
+
+const memStore = new Map();
+const winMock = {
+  scrollX: 0,
+  scrollY: 240,
+  scrollTo(x, y) { this.scrollX = x; this.scrollY = y; }
+};
+const ctx = {
+  __scrollIntoViewCalls: 0,
+  window: winMock,
+  console,
+  Math,
+  Date,
+  Object,
+  Array,
+  String,
+  Number,
+  Boolean,
+  RegExp,
+  Error,
+  Promise,
+  JSON,
+  encodeURIComponent,
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+  Blob: function(parts, opts){ this.parts = parts; this.type = opts && opts.type; },
+  URL: { createObjectURL: () => "blob:mock", revokeObjectURL: () => {} },
+  Worker: function(){ return {}; },
+  fetch: async () => ({ ok:false, status:500 }),
+  localStorage: {
+    getItem: k => memStore.has(k) ? memStore.get(k) : null,
+    setItem: (k, v) => memStore.set(k, String(v))
+  },
+  document: {
+    getElementById: getEl,
+    createElement: tag => makeEl(tag),
+    addEventListener: () => {},
+    body: {
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      appendChild: () => {},
+      removeChild: () => {}
+    }
+  }
+};
+vm.createContext(ctx);
+vm.runInContext(chessCode, ctx, { filename: "chess.js" });
+vm.runInContext(academyCode, ctx, { filename: "academy-data.js" });
+vm.runInContext(inlineScripts[0], ctx, { filename: "app.js" });
+const S = vm.runInContext("S", ctx);
+
+// 3. Test SVG pieces
+for (const c of ["w", "b"]) {
+  for (const t of ["p", "n", "b", "r", "q", "k"]) {
+    const svg = ctx.pieceSvg(c, t);
+    assert(svg.startsWith("<svg ") && svg.includes("</svg>"), `Valid SVG for ${c}${t}`);
+  }
+}
+
+// 4. Test Uzbek notation & descriptions
+const startFen = new ctx.Chess().fen();
+assert.strictEqual(ctx.describeMoveUz(startFen, "e2e4"), "Piyoda e2 dan e4 katagiga yuradi");
+assert.strictEqual(ctx.describeMoveUz(startFen, "g1f3"), "Ot g1 dan f3 katagiga yuradi");
+assert.strictEqual(ctx.uzSan("Bxf7+"), "♝Fil ×f7+");
+assert.strictEqual(ctx.uzSanCompact("Nbd2"), "♞bd2");
+assert.strictEqual(ctx.uzSan("O-O"), "0-0 (rokirovka)");
+
+// Castling, capture+mate, promotion
+const castleFen = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+assert(ctx.describeMoveUz(castleFen, "e1g1").includes("Qisqa rokirovka"), "Castling description");
+const mateFen = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4";
+const mateDesc = ctx.describeMoveUz(mateFen, "h5f7");
+assert(mateDesc.includes("Farzin") && mateDesc.includes("urib oladi") && mateDesc.includes("MAT"), "Capture + checkmate desc");
+assert(ctx.describeMoveUz("8/4P3/8/8/8/8/k7/4K3 w - - 0 1", "e7e8q").includes("farzinga aylanadi"), "Promotion desc");
+
+// 5. Test parsed game, mistakes, arrows, structured explanations, demo stepping & smart move
+const samplePgn = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxd4 exd4";
+const parsed = ctx.parseGame({ pgn: samplePgn });
+S.fens = parsed.fens;
+S.moves = parsed.moves;
+S.game = {
+  white: { username: "WhitePlayer", rating: 1500, result: "win" },
+  black: { username: "BlackPlayer", rating: 1500, result: "checkmated" }
+};
+S.evals = [
+  { cpW: 25, mate: null, best: "e2e4", pv: ["e2e4"] },
+  { cpW: 25, mate: null, best: "e7e5", pv: ["e7e5"] },
+  { cpW: 30, mate: null, best: "g1f3", pv: ["g1f3"] },
+  { cpW: 30, mate: null, best: "b8c6", pv: ["b8c6"] },
+  { cpW: 35, mate: null, best: "f1c4", pv: ["f1c4"] },
+  { cpW: 35, mate: null, best: "g8f6", pv: ["g8f6", "d2d3", "f8c5"] },
+  { cpW: 260, mate: null, best: "f3d4", pv: ["f3d4", "d8g5", "e5f7"] },
+  { cpW: 240, mate: null, best: "d2d3", pv: ["d2d3"] },
+  { cpW: 240, mate: null, best: "d2d3", pv: ["d2d3"] }
+];
+ctx.computeInfo();
+assert(S.info[5] && S.info[5].loss >= 8, "Blunder detected on 3... Nd4");
+
+ctx.goto(6);
+const arrows6 = ctx.getBoardArrows();
+assert(arrows6.some(a => a.kind === "bad" && a.from === "c6" && a.to === "d4"), "Bad arrow present");
+assert(arrows6.some(a => a.kind === "threat" && a.from === "f3" && a.to === "d4"), "Threat arrow present");
+assert(arrows6.some(a => a.kind === "best" && a.from === "g8" && a.to === "f6"), "Best arrow present");
+
+const moveHtml = ctx.renderMoveInfo();
+assert(moveHtml.includes("1. Nima bo'ldi?") && moveHtml.includes("2. Nega bu xato?") && moveHtml.includes("3. Qanday yurish kerak edi?"), "Structured sections rendered");
+
+// Demo & Smart move & retry
+ctx.startDemoLine(5, 6, ["g8f6", "d2d3", "f8c5"], "best", "To'g'ri yurish davomi");
+assert.strictEqual(S.v.cursor, 1);
+ctx.stepVar(1); assert.strictEqual(S.v.cursor, 2);
+ctx.exitVar(); assert.strictEqual(S.idx, 6);
+
+ctx.applyUserMove("f3", "d4");
+assert.strictEqual(S.v, null, "Playing engine threat at idx 6 followed main line");
+assert.strictEqual(S.idx, 7);
+
+// Promotion & Mate badge check
+S.fens = ["8/4P3/8/8/8/8/k7/4K3 w - - 0 1"];
+S.moves = []; S.evals = [null]; S.info = []; S.idx = 0; S.v = null;
+assert(ctx.tryUserMove("e7", "e8"));
+assert(S.pendingPromo && S.pendingPromo.from === "e7" && S.pendingPromo.to === "e8");
+ctx.applyUserMove("e7", "e8", "r");
+assert.strictEqual(S.v && S.v.moves[0].san, "e8=R");
+ctx.closePromoModal();
+
+const retryGame = ctx.parseGame({ pgn: samplePgn });
+S.fens = retryGame.fens;
+S.moves = retryGame.moves;
+S.evals = [
+  { cpW: 30, mate: null, best: "e2e4", pv: ["e2e4"] },
+  { cpW: 25, mate: null, best: "e7e5", pv: ["e7e5"] },
+  { cpW: 35, mate: null, best: "g1f3", pv: ["g1f3"] },
+  { cpW: 30, mate: null, best: "b8c6", pv: ["b8c6"] },
+  { cpW: 35, mate: null, best: "f1c4", pv: ["f1c4"] },
+  { cpW: 40, mate: null, best: "g8f6", pv: ["g8f6", "d2d3"] },
+  { cpW: 250, mate: null, best: "f3d4", pv: ["f3d4", "e5d4", "c4f7"] },
+  { cpW: 50, mate: null, best: "d7d5", pv: ["d7d5"] },
+  { cpW: 320, mate: null, best: "c2c3", pv: ["c2c3"] }
+];
+ctx.computeInfo();
+S.v = null;
+ctx.goto(6);
+assert(ctx.enterRetryMode("d4", null) === true && S.v && S.v.base === 5 && S.sel === "c6");
+ctx.applyUserMove("c6", "b8");
+assert(S.v && S.v.moves.length === 1 && S.v.moves[0].san === "Nb8");
+ctx.exitVar();
+
+// Error navigation & filter & Priority queue
+S.evals[6] = { cpW: 250, mate: null, best: "f3d4", pv: ["f3d4"] };
+S.evals[7] = { cpW: 240, mate: null, best: "e4d5", pv: ["e4d5"] };
+S.evals[8] = { cpW: 520, mate: null, best: "d2d3", pv: ["d2d3"] };
+ctx.computeInfo();
+ctx.goto(0);
+ctx.gotoNextMistake(1); assert.strictEqual(S.idx, 6);
+ctx.gotoNextMistake(1); assert.strictEqual(S.idx, 8);
+ctx.gotoNextMistake(-1); assert.strictEqual(S.idx, 6);
+S.onlyErrors = true; ctx.renderMoves(false);
+assert(getEl("moves").className === "err-only" && getEl("moves").innerHTML.includes("♞d4"));
+S.onlyErrors = false;
+S.evals[3] = null; S.evals[7] = null; ctx.goto(7);
+assert.strictEqual(ctx.nextAnalysisIndex(), 7);
+
+// Cache + Free live board + Watch
+S.game.pgn = samplePgn; S.game.url = "https://chess.com/game/1"; S.game.end_time = 1700000000; S.game.time_class = "rapid";
+ctx.saveGameCache();
+S.fens = []; S.moves = []; S.evals = []; S.info = []; S.game = null;
+assert(ctx.loadGameCache() && S.moves.length === 8);
+
+ctx.startFreeBoard();
+assert(S.freeMode === true && S.fens.length === 1);
+ctx.applyUserMove("e2", "e4");
+ctx.applyUserMove("e7", "e5");
+ctx.applyUserMove("g1", "f3");
+assert.strictEqual(S.moves.length, 3);
+ctx.goto(1);
+ctx.applyUserMove("d7", "d5");
+assert.strictEqual(S.moves.length, 2);
+
+S.fens = []; S.moves = []; S.evals = []; S.freeMode = false; S.sel = null;
+ctx.handleBoardDown("e2", 10, 10, 1);
+assert(S.freeMode === true && S.sel === "e2");
+
+getEl("user").value = "hikaru"; S.user = "hikaru";
+ctx.toggleWatch(); assert(S.watching === true && S.watchTimer !== null);
+ctx.stopWatch(); assert(S.watching === false && S.watchTimer === null);
+
+// Engine UCI name check
+assert(fs.existsSync(path.join(rootDir, "stockfish-19-lite-single.js")));
+assert(fs.existsSync(path.join(rootDir, "stockfish-19-lite-single.wasm")));
+const EngineCls = vm.runInContext("Engine", ctx);
+const eng = new EngineCls();
+eng._bindWorker({ postMessage: () => {} });
+eng.worker.onmessage({ data: "id name Stockfish 19 Lite WASM" });
+assert.strictEqual(eng.engineName, "Stockfish 19 Lite WASM");
+assert(getEl("engBadge").textContent.includes("Stockfish 19 Lite WASM"));
+
+// HTML IDs audit
+const refIds = [...new Set([...inlineScripts[0].matchAll(/\$\("([a-zA-Z0-9_-]+)"\)/g)].map(x => x[1]))];
+const missingIds = refIds.filter(id => !new RegExp(`id="${id}"`).test(html));
+assert.deepStrictEqual(missingIds, [], "Missing HTML IDs: " + JSON.stringify(missingIds));
+
+// Scroll anchor check
+ctx.startFreeBoard();
+ctx.applyUserMove("e2", "e4");
+ctx.applyUserMove("e7", "e5");
+winMock.scrollY = 240;
+ctx.__scrollIntoViewCalls = 0;
+const movesEl = getEl("moves");
+const origQS = movesEl.querySelector;
+movesEl.querySelector = sel => sel === "button.cur" ? { offsetTop: 380, clientHeight: 30 } : null;
+ctx.goto(1);
+assert.strictEqual(winMock.scrollY, 240, "window.scrollY stayed pinned");
+assert.strictEqual(ctx.__scrollIntoViewCalls, 0, "scrollIntoView disabled");
+assert(movesEl.scrollTop > 0, "Internal #moves.scrollTop updated");
+movesEl.querySelector = origQS;
+assert.strictEqual(ctx.preserveScroll(() => { winMock.scrollY = 0; return 42; }), 42);
+assert.strictEqual(winMock.scrollY, 240);
+
+// 3D & Themes
+ctx.set3D(true); assert(getEl("boardwrap").classList.contains("mode-3d") && getEl("b3d").classList.contains("active-mode"));
+ctx.set3D(false); assert(!getEl("boardwrap").classList.contains("mode-3d"));
+ctx.setTheme("emerald"); assert.strictEqual(ctx.document.body.attrs["data-theme"], "emerald");
+ctx.setTheme("wood");
+
+// All 16 lessons validity + specific tactical soundness check for skewer & deflection
+const LESSONS = vm.runInContext("LESSONS", ctx);
+assert.strictEqual(LESSONS.length, 16, "Expected 16 Uzbek lessons");
+for (const l of LESSONS) {
+  const lp = ctx.parseGame({ pgn: l.pgn });
+  assert.strictEqual(l.notes.length, lp.fens.length, `Lesson ${l.id} notes match fens`);
+  assert(l.quiz && Array.isArray(l.quiz.opts) && l.quiz.opts.length === 3);
+  assert(l.quiz.ans >= 0 && l.quiz.ans < 3 && l.quiz.exp);
+  assert(l.trainStart >= 0 && l.trainStart < lp.moves.length);
+  assert(l.trainSide === "w" || l.trainSide === "b");
+}
+
+// Verify ALL Black replies after Skewer 1. Bf3+ drop Queen a8
+const sk = LESSONS.find(l => l.id === "skewer");
+const skChess = new ctx.Chess(ctx.parseGame({ pgn: sk.pgn }).fens[1]);
+for (const rep of skChess.moves()) {
+  const t = new ctx.Chess(skChess.fen());
+  t.move(rep);
+  assert(t.moves().includes("Bxa8"), "Skewer must win Qa8 after Black reply: " + rep);
+}
+
+// Verify ALL Black replies after Deflection 1. Rc8 lose rook or allow promotion
+const df = LESSONS.find(l => l.id === "deflection");
+const dfChess = new ctx.Chess(ctx.parseGame({ pgn: df.pgn }).fens[1]);
+for (const rep of dfChess.moves()) {
+  const t = new ctx.Chess(dfChess.fen());
+  t.move(rep);
+  const wMoves = t.moves();
+  assert(wMoves.some(x => /=Q/.test(x) || /^Rx/.test(x) || x === "Kxb7"), "Deflection wins after: " + rep);
+}
+
+// Academy modal, categories, Books konspekt disclaimer
+const BOOKS = vm.runInContext("BOOKS", ctx);
+assert.strictEqual(BOOKS.length, 5);
+ctx.openLearn("lessons");
+assert(getEl("learnModal").classList.contains("open"));
+S.learnCat = "tac"; ctx.renderLearnModal();
+assert(getEl("learnBody").innerHTML.includes("Sixlash") && !getEl("learnBody").innerHTML.includes("Bolalar mati"));
+S.learnCat = "all";
+ctx.openLearn("books");
+assert(getEl("learnBody").innerHTML.includes("qisqa o'quv konspekt"), "Books show honest summary disclaimer");
+ctx.openBookReader("64xona");
+assert(getEl("learnBody").innerHTML.includes("1-bob. Shaxmat taxtasi"));
+const dlHtml = ctx.downloadBook("64xona");
+assert(dlHtml.includes("64 xona – 32 dona") && dlHtml.includes("qisqa o'zbekcha o'quv konspekt"));
+
+// Async Practice bypass lock, 550ms delayed opponent reply, live Stockfish eval, single-attempt quiz, theory progress
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  let engineEvalCount = 0;
+  S.engine = {
+    stop: () => {},
+    analyse: async () => { engineEvalCount++; return { type: "cp", val: 35, best: "e2e4", pv: ["e2e4"] }; }
+  };
+
+  // Theory reading progress test
+  await ctx.loadLesson("scholar", false);
+  ctx.goto(S.moves.length);
+  assert(S.doneLessons.scholar && S.doneLessons.scholar.theory === true, "Viewing to end of theory marks theory:true");
+
+  // Practice mode test (backrank)
+  await ctx.loadLesson("backrank", true);
+  assert(S.practice.active === true && ctx.isPracticeLocked() === true);
+  assert(getEl("bFirst").disabled && getEl("bPrev").disabled && getEl("bNext").disabled && getEl("bLast").disabled, "Nav buttons locked during incomplete practice");
+  ctx.goto(5);
+  assert.strictEqual(S.idx, 0, "goto() blocked during active incomplete practice");
+  assert.strictEqual(S.practice.done, false, "goto() cannot mark practice done");
+
+  // Wrong move test
+  ctx.applyUserMove("c2", "d2");
+  assert.strictEqual(S.practice.mistakes, 1);
+  assert.strictEqual(S.idx, 0);
+
+  // Hints test
+  ctx.givePracticeHint();
+  assert(S.practice.hintLevel === 1 && getEl("board").innerHTML.includes("hint-sq"));
+  ctx.givePracticeHint();
+  assert(S.practice.hintLevel === 2 && ctx.getBoardArrows().length === 1);
+
+  // Correct move -> immediate student ply (idx 1) + 550ms waiting lock -> opponent reply (idx 2)
+  ctx.applyUserMove("c4", "c8");
+  assert.strictEqual(S.idx, 1, "Immediate student ply shown before opponent delay");
+  assert.strictEqual(S.practice.waiting, true, "Waiting flag locks input during opponent reply");
+  ctx.applyUserMove("c2", "c8"); // should be ignored while waiting!
+  assert.strictEqual(S.idx, 1, "Move ignored while waiting for opponent reply");
+  await sleep(630);
+  assert.strictEqual(S.idx, 2, "Delayed opponent reply 1... Nxc8 played automatically after 550ms");
+  assert.strictEqual(S.practice.waiting, false);
+  assert(S.practice.feedback.includes("Raqib javobi"), "Feedback explains opponent's reply");
+
+  // Finish remaining moves of backrank
+  ctx.applyUserMove("c2", "c8");
+  assert.strictEqual(S.idx, 3);
+  await sleep(630);
+  assert.strictEqual(S.idx, 4);
+  ctx.applyUserMove("c1", "c8");
+  await sleep(30);
+  assert(S.practice.done === true && S.idx === 5 && !ctx.isPracticeLocked());
+  assert(!getEl("bPrev").disabled, "Nav unlocked after practice completion");
+  assert(S.doneLessons.backrank && S.doneLessons.backrank.stars >= 1);
+  assert(getEl("status").textContent.includes("Mashq tugallandi"), "Status counter updates on completion: " + getEl("status").textContent);
+  assert(engineEvalCount > 0 && S.evals.some(Boolean), "Stockfish evaluation runs in practice mode");
+
+  // Single-attempt quiz lock test: choose WRONG option 1 first, then try RIGHT option 0 -> must stay 1!
+  ctx.answerLessonQuiz(1);
+  assert.strictEqual(S.practice.quizAns, 1);
+  assert(!S.doneLessons.backrank.quiz, "Wrong first attempt must NOT award quiz badge");
+  ctx.answerLessonQuiz(0);
+  assert.strictEqual(S.practice.quizAns, 1, "Second quiz click blocked after first answer");
+  assert(!S.doneLessons.backrank.quiz, "Second quiz attempt must NOT grant quiz badge");
+  assert(getEl("moveInfo").innerHTML.includes("disabled"), "Quiz buttons disabled after answer");
+
+  // Clean up
+  S.engine = null;
+  ctx.stopAutoDemo();
+  ctx.clearPracticeTimer();
+  ctx.stopWatch();
+  console.log("ALL CHECKS PASSED ✓ (sf-src length=" + sfMatch[1].length + ", IDs=" + refIds.length + ", lessons=" + LESSONS.length + ", books=" + BOOKS.length + ", practiceEvalCalls=" + engineEvalCount + ")");
+})().catch(err => {
+  console.error(err);
+  process.exit(1);
+});
