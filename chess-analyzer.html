@@ -508,7 +508,7 @@ class Engine {
       this.ls.slice().forEach(f => f(line));
     };
   }
-  _tryUci(w, timeoutMs){
+  _tryUci(w, timeoutMs, initMsg, transfer){
     return new Promise((res, rej) => {
       this._bindWorker(w);
       let settled = false;
@@ -524,39 +524,150 @@ class Engine {
         }
       };
       this.on(f);
+      if(initMsg) w.postMessage(initMsg, transfer || []);
       this.send("uci");
     });
   }
-  async init(){
-    let started = false;
-    const isFileProto = typeof location !== "undefined" && location.protocol === "file:";
-    if(!isFileProto){
+  static _isWasmBuf(buf){
+    if(!buf || buf.byteLength < 8) return false;
+    const u = new Uint8Array(buf, 0, 4);
+    return u[0] === 0 && u[1] === 0x61 && u[2] === 0x73 && u[3] === 0x6d;
+  }
+  static _decodeB64(b64){
+    const bin = atob(b64), len = bin.length, u = new Uint8Array(len);
+    for(let i = 0; i < len; i++) u[i] = bin.charCodeAt(i);
+    return u.buffer;
+  }
+  static async _loadWasmBytes(){
+    if(!Engine._wasmPromise){
+      Engine._wasmPromise = (async () => {
+        const isFile = typeof location !== "undefined" && location.protocol === "file:";
+        if(!isFile && typeof fetch === "function"){
+          try{
+            const r = await fetch("./stockfish-19-lite-single.wasm");
+            if(r && r.ok){
+              const b = await r.arrayBuffer();
+              if(Engine._isWasmBuf(b)) return b;
+            }
+          }catch(_){}
+        }
+        if(typeof AndroidAssets !== "undefined" && AndroidAssets && typeof AndroidAssets.readAssetBase64 === "function"){
+          try{
+            const b64 = AndroidAssets.readAssetBase64("stockfish-19-lite-single.wasm");
+            if(b64){
+              const b = Engine._decodeB64(b64);
+              if(Engine._isWasmBuf(b)) return b;
+            }
+          }catch(_){}
+        }
+        if(typeof fetch === "function"){
+          try{
+            const r = await fetch(SF_WASM_CDN);
+            if(r && r.ok){
+              const b = await r.arrayBuffer();
+              if(Engine._isWasmBuf(b)) return b;
+            }
+          }catch(_){}
+        }
+        return null;
+      })();
+    }
+    const buf = await Engine._wasmPromise;
+    if(!buf) Engine._wasmPromise = null;
+    return buf;
+  }
+  static async _loadJsCode(){
+    const inl = typeof document !== "undefined" ? document.getElementById("sf-src") : null;
+    if(inl && inl.textContent.length > 1000) return inl.textContent;
+    if(typeof AndroidAssets !== "undefined" && AndroidAssets && typeof AndroidAssets.readAssetBase64 === "function"){
       try{
-        await this._tryUci(new Worker(SF_LOCAL), 8000);
-        started = true;
+        const b64 = AndroidAssets.readAssetBase64("stockfish-19-lite-single.js");
+        if(b64){
+          const buf = Engine._decodeB64(b64);
+          return typeof TextDecoder !== "undefined" ? new TextDecoder().decode(buf) : atob(b64);
+        }
+      }catch(_){}
+    }
+    let lastErr = null;
+    for(const url of SF_URLS){
+      try{
+        const r = await fetch(url);
+        if(!r || !r.ok) throw new Error("HTTP " + (r && r.status));
+        return await r.text();
+      }catch(e){ lastErr = e; }
+    }
+    throw new Error("Stockfish 19 yuklanmadi (" + (lastErr && lastErr.message) + ").");
+  }
+  async _startBlob(timeoutMs){
+    const [code, wasmBuf] = await Promise.all([Engine._loadJsCode(), Engine._loadWasmBytes()]);
+    const patched = code.replace(
+      "self.location.hash.substr(1)",
+      JSON.stringify(encodeURIComponent(wasmBuf ? "stockfish-19-lite-single.wasm" : SF_WASM_CDN))
+    );
+    let src = patched, initMsg = null, transfer = null;
+    if(wasmBuf){
+      const copy = wasmBuf.slice(0);
+      src =
+        "self.__bootSF=function(buf){\n" +
+        "  var okH=typeof Headers==='function'?new Headers({'Content-Type':'application/wasm'}):{'Content-Type':'application/wasm'};\n" +
+        "  self.fetch=function(){return Promise.resolve({ok:true,status:200,statusText:'OK',headers:okH,arrayBuffer:function(){return Promise.resolve(buf);},body:{getReader:function(){var d=false;return{read:function(){if(d)return Promise.resolve({done:true});d=true;return Promise.resolve({done:false,value:new Uint8Array(buf)});}};}}});};\n" +
+        "  if(typeof self.ReadableStream==='undefined')self.ReadableStream=function(){};\n" +
+        "  if(typeof self.Headers==='undefined')self.Headers=function(){};\n" +
+        "  if(typeof self.Response==='undefined')self.Response=function(){};\n" +
+        "  WebAssembly.instantiateStreaming=function(r,imp){return Promise.resolve(r).then(function(){return WebAssembly.instantiate(buf,imp);});};\n" +
+        "  " + patched + "\n" +
+        "};\n" +
+        "self.onmessage=function(e){\n" +
+        "  if(e.data&&e.data.__wasm){\n" +
+        "    var b=e.data.__wasm;\n" +
+        "    self.onmessage=null;\n" +
+        "    self.__bootSF(b);\n" +
+        "  }\n" +
+        "};\n";
+      initMsg = { __wasm: copy };
+      transfer = [copy];
+    }
+    const blob = new Blob([src], {type:"text/javascript"});
+    const url = URL.createObjectURL(blob);
+    try{
+      await this._tryUci(new Worker(url), timeoutMs, initMsg, transfer);
+    }finally{
+      try{ URL.revokeObjectURL(url); }catch(_){}
+    }
+  }
+  async init(){
+    const errs = [];
+    const isFileProto = typeof location !== "undefined" && location.protocol === "file:";
+    const isApk = typeof AndroidAssets !== "undefined" && !!AndroidAssets;
+    const tryLocal = async () => {
+      try{
+        await this._tryUci(new Worker(SF_LOCAL), 10000);
+        return true;
       }catch(e){
+        errs.push(e && e.message || String(e));
         try{ if(this.worker && this.worker.terminate) this.worker.terminate(); }catch(_){}
+        return false;
       }
-    }
-    if(!started){
-      let code = null, lastErr = null;
-      const inl = document.getElementById("sf-src");
-      if(inl && inl.textContent.length > 1000) code = inl.textContent;
-      for(const url of (code ? [] : SF_URLS)){
-        try{
-          const r = await fetch(url);
-          if(!r.ok) throw new Error("HTTP "+r.status);
-          code = await r.text(); break;
-        }catch(e){ lastErr = e; }
+    };
+    const tryBlob = async () => {
+      try{
+        await this._startBlob(15000);
+        return true;
+      }catch(e){
+        errs.push(e && e.message || String(e));
+        try{ if(this.worker && this.worker.terminate) this.worker.terminate(); }catch(_){}
+        return false;
       }
-      if(!code) throw new Error("Stockfish 19 yuklanmadi ("+(lastErr&&lastErr.message)+"). Internetni tekshiring.");
-      const patched = code.replace(
-        "self.location.hash.substr(1)",
-        JSON.stringify(encodeURIComponent(SF_WASM_CDN))
-      );
-      const blob = new Blob([patched], {type:"text/javascript"});
-      await this._tryUci(new Worker(URL.createObjectURL(blob)), 15000);
+    };
+    let ok = false;
+    if(isApk || isFileProto){
+      ok = await tryBlob();
+      if(!ok && !isFileProto) ok = await tryLocal();
+    } else {
+      ok = await tryLocal();
+      if(!ok) ok = await tryBlob();
     }
+    if(!ok) throw new Error("Stockfish 19 ishga tushmadi: " + (errs.filter(Boolean).join(" | ") || "noma'lum xato"));
     await this.cmdWait("isready","readyok");
     this.send("setoption name MultiPV value 2");
     this.send("ucinewgame");

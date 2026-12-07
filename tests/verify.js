@@ -107,7 +107,9 @@ const ctx = {
   Error,
   Promise,
   JSON,
+  atob: s => Buffer.from(s, "base64").toString("binary"),
   encodeURIComponent,
+  TextDecoder,
   setTimeout,
   clearTimeout,
   setInterval,
@@ -512,6 +514,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     "w", "h5f7", mateFen
   );
   assert.notStrictEqual(infMate1.cls, "brilliant", "Immediate mate # must not trigger brilliant");
+
+  // Android APK offline WASM loader + _startBlob transfer handshake check
+  const fakeWasm = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+  assert.strictEqual(EngineCls._isWasmBuf(fakeWasm.buffer), true);
+  assert.strictEqual(EngineCls._isWasmBuf(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]).buffer), false);
+  const b64Wasm = Buffer.from(fakeWasm).toString("base64");
+  const decodedWasm = EngineCls._decodeB64(b64Wasm);
+  assert.strictEqual(EngineCls._isWasmBuf(decodedWasm), true);
+
+  EngineCls._wasmPromise = null;
+  ctx.AndroidAssets = { readAssetBase64: name => name === "stockfish-19-lite-single.wasm" ? b64Wasm : "" };
+  const OrigWorker = ctx.Worker;
+  const apkWorkerMsgs = [];
+  ctx.Worker = function(url){
+    assert(String(url).startsWith("blob:"), "APK mode launches preloaded Blob worker first");
+    const w = {
+      postMessage(msg, transfer){
+        apkWorkerMsgs.push({ msg, transferCount: transfer ? transfer.length : 0 });
+        if(msg === "uci") setTimeout(() => w.onmessage && w.onmessage({ data: "uciok" }), 5);
+        else if(msg === "isready") setTimeout(() => w.onmessage && w.onmessage({ data: "readyok" }), 5);
+      },
+      terminate(){}
+    };
+    return w;
+  };
+  elems["sf-src"] = makeEl("sf-src");
+  elems["sf-src"].textContent = sfMatch[1];
+  const apkEng = new EngineCls();
+  await apkEng.init();
+  assert(apkWorkerMsgs.some(x => x.msg && x.msg.__wasm && x.transferCount === 1), "Worker receives transferable __wasm buffer");
+  assert(apkWorkerMsgs.some(x => x.msg === "setoption name MultiPV value 2"), "MultiPV 2 sent on APK init");
+  delete ctx.AndroidAssets;
+  EngineCls._wasmPromise = null;
+  ctx.Worker = OrigWorker;
 
   // Clean up
   S.engine = null;
