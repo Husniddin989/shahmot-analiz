@@ -424,6 +424,95 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert(!S.doneLessons.backrank.quiz, "Second quiz attempt must NOT grant quiz badge");
   assert(getEl("moveInfo").innerHTML.includes("disabled"), "Quiz buttons disabled after answer");
 
+  // MultiPV 2 parser & Brilliant (!!) / Great (!) classification checks
+  const mpvSent = [];
+  const mpvEng = new EngineCls();
+  mpvEng._bindWorker({ postMessage: c => mpvSent.push(c) });
+  const mpvPromise = mpvEng.analyse("3r1b1r/pp3p1p/4p1k1/2p1q1p1/4N1Q1/4p3/PPP1NPPP/R4RK1 w - - 0 20", 14);
+  mpvEng.worker.onmessage({ data: "info depth 14 seldepth 20 multipv 1 score cp 502 nodes 12345 pv f2f4 h7h5 g4f3" });
+  mpvEng.worker.onmessage({ data: "info depth 14 seldepth 19 multipv 2 score cp 385 nodes 12345 pv h2h4 h7h6" });
+  mpvEng.worker.onmessage({ data: "bestmove f2f4 ponder h7h5" });
+  const mpvRes = await mpvPromise;
+  assert.strictEqual(mpvRes.best, "f2f4");
+  assert.strictEqual(mpvRes.val, 502);
+  assert(mpvRes.alt && mpvRes.alt.val === 385 && mpvRes.alt.move === "h2h4", "MultiPV 2 alt line parsed");
+
+  const fenF4 = "3r1b1r/pp3p1p/4p1k1/2p1q1p1/4N1Q1/4p3/PPP1NPPP/R4RK1 w - - 0 20";
+  const cAfterF4 = new ctx.Chess(fenF4);
+  const mvF4 = cAfterF4.move({ from: "f2", to: "f4" });
+  const infF4 = ctx.classifyMove(
+    { cpW: 502, cpW2: 385, mate: null, best: "f2f4", pv: ["f2f4"] },
+    { cpW: 505, cpW2: null, mate: null, best: "h7h5", pv: ["h7h5"] },
+    "w", "f2f4", fenF4
+  );
+  assert.strictEqual(infF4.cls, "brilliant", "20. f4 leaving Ne4 exposed must be classified brilliant");
+  assert(infF4.sac && infF4.sac.kind === "expose" && infF4.sac.sq === "e4" && infF4.sac.piece === "n");
+
+  // UI badges, card, move list & summary reflect Brilliant (!!)
+  S.game = { white: { username: "khusniddin989", rating: 954 }, black: { username: "damine23", rating: 744 } };
+  S.fens = [fenF4, cAfterF4.fen()];
+  S.moves = [{ san: mvF4.san, from: "f2", to: "f4", uci: "f2f4", color: "w", flags: mvF4.flags, piece: "p" }];
+  S.evals = [
+    { cpW: 502, cpW2: 385, mate: null, best: "f2f4", pv: ["f2f4"] },
+    { cpW: 505, cpW2: null, mate: null, best: "h7h5", pv: ["h7h5"] }
+  ];
+  ctx.computeInfo();
+  ctx.goto(1);
+  ctx.renderSummary();
+  assert(getEl("board").innerHTML.includes('b-bril') && getEl("board").innerHTML.includes('>!!<'), "Board shows teal !! badge");
+  assert(getEl("moveInfo").innerHTML.includes("exp-card bril") && getEl("moveInfo").innerHTML.includes("Ot"), "Explanation card highlights exposed Knight");
+  assert(getEl("moves").innerHTML.includes("c-bril") && getEl("moves").innerHTML.includes("!!"), "Moves grid shows !!");
+  assert(getEl("summary").innerHTML.includes("t-bril") && getEl("summary").innerHTML.includes("1!!"), "Summary shows !! count pill");
+
+  // Direct tactical sacrifice (Greek Gift 12. Bxh7+ & Opera Game 16. Qb8+) & Great move (!) checks
+  const opLesson = LESSONS.find(l => l.id === "opera");
+  const opParsed = ctx.parseGame({ pgn: opLesson.pgn });
+  const qbIdx = opParsed.moves.findIndex(mv => mv.san === "Qb8+");
+  assert(qbIdx > 0, "Found Qb8+ in Opera lesson");
+  const infOperaQ = ctx.classifyMove(
+    { cpW: 9980, cpW2: 300, mate: 2, best: opParsed.moves[qbIdx].uci, pv: [opParsed.moves[qbIdx].uci] },
+    { cpW: 9990, cpW2: null, mate: -1, best: "d7b8", pv: ["d7b8"] },
+    "w", opParsed.moves[qbIdx].uci, opParsed.fens[qbIdx]
+  );
+  assert.strictEqual(infOperaQ.cls, "brilliant", "Opera 16. Qb8+ sacrifice must be brilliant");
+  const ggLesson = LESSONS.find(l => l.id === "greekgift");
+  const ggParsed = ctx.parseGame({ pgn: ggLesson.pgn });
+  const ggIdx = ggParsed.moves.findIndex(mv => /Bxh7/.test(mv.san));
+  assert(ggIdx >= 0, "Found Bxh7+ in Greek Gift lesson");
+  const infGreek = ctx.classifyMove(
+    { cpW: 480, cpW2: 120, mate: null, best: ggParsed.moves[ggIdx].uci, pv: [ggParsed.moves[ggIdx].uci] },
+    { cpW: 490, cpW2: null, mate: null, best: "g8h7", pv: ["g8h7"] },
+    "w", ggParsed.moves[ggIdx].uci, ggParsed.fens[ggIdx]
+  );
+  assert.strictEqual(infGreek.cls, "brilliant", "12. Bxh7+ Greek Gift sacrifice must be brilliant");
+  assert(infGreek.sac && infGreek.sac.kind === "land" && infGreek.sac.sq === "h7");
+
+  const infGreat = ctx.classifyMove(
+    { cpW: 280, cpW2: 20, mate: null, best: "e2e4", pv: ["e2e4"] },
+    { cpW: 285, cpW2: null, mate: null, best: "d7d5", pv: ["d7d5"] },
+    "w", "e2e4", new ctx.Chess().fen()
+  );
+  assert.strictEqual(infGreat.cls, "great", "Only winning move with >= 12% MultiPV margin must be great (!)");
+
+  const itLesson = LESSONS.find(l => l.id === "italian");
+  const itParsed = ctx.parseGame({ pgn: itLesson.pgn });
+  const itSacs = itParsed.moves.map((mv, idx) => ctx.detectSacrifice(itParsed.fens[idx], mv.uci)).filter(Boolean);
+  assert.strictEqual(itSacs.length, 0, "Positional Italian opening moves must not trigger sacrifice detection");
+
+  // Guardrails: checkmate (#), pawn promotion, and blunder must NOT trigger brilliant
+  const infPromo = ctx.classifyMove(
+    { cpW: 900, cpW2: 800, mate: null, best: "e7e8q", pv: ["e7e8q"] },
+    { cpW: 920, cpW2: null, mate: null, best: "a2b2", pv: ["a2b2"] },
+    "w", "e7e8q", "8/4P3/8/8/8/8/k7/4K3 w - - 0 1"
+  );
+  assert.notStrictEqual(infPromo.cls, "brilliant", "Promotion must not trigger brilliant");
+  const infMate1 = ctx.classifyMove(
+    { cpW: 9990, cpW2: null, mate: 1, best: "h5f7", pv: ["h5f7"] },
+    { cpW: 10000, cpW2: null, mate: 0, best: null, pv: [] },
+    "w", "h5f7", mateFen
+  );
+  assert.notStrictEqual(infMate1.cls, "brilliant", "Immediate mate # must not trigger brilliant");
+
   // Clean up
   S.engine = null;
   ctx.stopAutoDemo();

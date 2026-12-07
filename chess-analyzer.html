@@ -12,7 +12,7 @@
 :root{
   --bg:#12110f;--panel:rgba(36,34,30,.78);--line:rgba(255,255,255,.09);--text:#e8e6e1;--muted:#a09d96;--accent:#81b64c;
   --lt:#f0d9b5;--dk:#b58863;--rim:#5c3d24;--bw:min(calc(100vw - 68px),520px);
-  --best:#81b64c;--good:#96af8b;--inacc:#e6c229;--mist:#e8892b;--blun:#d9443b;--threat:#a855f7;
+  --bril:#26c2a3;--great:#5b8cff;--best:#81b64c;--good:#96af8b;--inacc:#e6c229;--mist:#e8892b;--blun:#d9443b;--threat:#a855f7;
 }
 html,body,main,.board-col,.side-col,#moveInfo,#moves,#board{overflow-anchor:none}
 body{
@@ -118,7 +118,7 @@ body[data-theme="glass"] .sq.l i.r,body[data-theme="glass"] .sq.l i.f{color:#1b2
 .sq.wrong-shake .pc{animation:wrongShake .28s ease}
 .sq.wrong-shake::before{content:"";position:absolute;inset:0;background:rgba(217,68,59,.45);z-index:1}
 .sq .badge{position:absolute;top:2px;right:2px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-size:11px;font-weight:800;line-height:18px;text-align:center;color:#111;z-index:6;box-shadow:0 1px 4px rgba(0,0,0,.55);pointer-events:none}
-.sq .badge.b-best{background:var(--best)}.sq .badge.b-good{background:var(--good)}.sq .badge.b-inacc{background:var(--inacc)}.sq .badge.b-mist{background:var(--mist)}.sq .badge.b-blun{background:var(--blun);color:#fff}
+.sq .badge.b-bril{background:var(--bril);color:#041e19}.sq .badge.b-great{background:var(--great);color:#fff}.sq .badge.b-best{background:var(--best)}.sq .badge.b-good{background:var(--good)}.sq .badge.b-inacc{background:var(--inacc)}.sq .badge.b-mist{background:var(--mist)}.sq .badge.b-blun{background:var(--blun);color:#fff}
 svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #dragGhost{position:fixed;width:66px;height:66px;pointer-events:none;z-index:9999;display:none;transform:translate(-50%,-50%) scale(1.14);filter:drop-shadow(0 10px 16px rgba(0,0,0,.62))}
 #dragGhost svg{width:100%;height:100%}
@@ -153,6 +153,8 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .exp-card p{margin:4px 0;font-size:14px}
 .exp-card.what{border-left-color:#5b8cff}
 .exp-card.why{border-left-color:var(--blun);background:rgba(217,68,59,.1)}
+.exp-card.bril{border-left-color:var(--bril);background:rgba(38,194,163,.13)}
+.exp-card.great{border-left-color:var(--great);background:rgba(91,140,255,.12)}
 .exp-card.best{border-left-color:var(--best);background:rgba(129,182,76,.11)}
 .exp-card.lesson{border-left-color:#f0b93b;background:rgba(240,185,59,.11)}
 .move-pill-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
@@ -172,7 +174,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .btns button{font-size:13px;padding:6px 10px}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;color:#111;vertical-align:1px}
-.t-best{background:var(--best)}.t-good{background:var(--good)}.t-inacc{background:var(--inacc)}.t-mist{background:var(--mist)}.t-blun{background:var(--blun);color:#fff}.t-var{background:#7b9cff}
+.t-bril{background:var(--bril);color:#041e19}.t-great{background:var(--great);color:#fff}.t-best{background:var(--best)}.t-good{background:var(--good)}.t-inacc{background:var(--inacc)}.t-mist{background:var(--mist)}.t-blun{background:var(--blun);color:#fff}.t-var{background:#7b9cff}
 .muted{color:var(--muted)}
 #progress{height:6px;background:#1c1b19;border-radius:3px;overflow:hidden;margin-top:6px}
 #progress div{height:100%;width:0;background:linear-gradient(90deg,#81b64c,#a8e063);transition:width .2s}
@@ -191,7 +193,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 #moves button{text-align:left;padding:5px 8px;border-radius:4px;background:transparent;border-color:transparent;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;width:100%}
 #moves.err-only button{background:#1e1c19;border:1px solid #35322e;padding:6px 10px}
 #moves button.cur{background:#3d3a36;border-color:#5a5651}
-#moves button.c-inacc i{color:var(--inacc)}#moves button.c-mist i{color:var(--mist)}#moves button.c-blun i{color:var(--blun)}
+#moves button.c-bril i{color:var(--bril)}#moves button.c-great i{color:var(--great)}#moves button.c-best i{color:var(--best)}#moves button.c-inacc i{color:var(--inacc)}#moves button.c-mist i{color:var(--mist)}#moves button.c-blun i{color:var(--blun)}
 #moves button i{font-style:normal;font-weight:700}
 #msg{padding:10px 16px;max-width:1280px;margin:0 auto}
 #msg.err{color:#ff8a80}
@@ -398,6 +400,8 @@ const PNAME = {p:"piyoda",n:"ot",b:"fil",r:"tura",q:"farzin",k:"shoh"};
 const PNAME_CAP = {p:"Piyoda",n:"Ot",b:"Fil",r:"Tura",q:"Farzin",k:"Shoh"};
 const PVAL = {p:1,n:3,b:3,r:5,q:9,k:0};
 const CLS = {
+  brilliant:{label:"Brilyant",sym:"!!",css:"bril"},
+  great:{label:"Kuchli yurish",sym:"!",css:"great"},
   best:{label:"Eng yaxshi",sym:"★",css:"best"},
   good:{label:"Yaxshi",sym:"✓",css:"good"},
   inacc:{label:"Noaniqlik",sym:"?!",css:"inacc"},
@@ -554,6 +558,7 @@ class Engine {
       await this._tryUci(new Worker(URL.createObjectURL(blob)), 15000);
     }
     await this.cmdWait("isready","readyok");
+    this.send("setoption name MultiPV value 2");
     this.send("ucinewgame");
     await this.cmdWait("isready","readyok");
   }
@@ -569,24 +574,33 @@ class Engine {
   stop(){ if(this.worker) this.send("stop"); }
   analyse(fen, depth){
     return new Promise(res => {
-      let last = null;
+      const byPv = {};
       const f = l => {
         if(l.startsWith("info")){
           if(/bound/.test(l)) return;
           const sm = l.match(/ score (cp|mate) (-?\d+)/);
           const pm = l.match(/ pv (.+)$/);
           const dm = l.match(/ depth (\d+)/);
+          const mpm = l.match(/ multipv (\d+)/);
           if(sm && pm){
             const pv = [];
             for(const t of pm[1].trim().split(/\s+/)){
               if(/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(t)) pv.push(t); else break;
             }
-            if(pv.length) last = {type:sm[1], val:+sm[2], depth: dm?+dm[1]:0, pv};
+            if(pv.length){
+              const mpv = mpm ? +mpm[1] : 1, dep = dm ? +dm[1] : 0;
+              if(!byPv[mpv] || dep >= byPv[mpv].depth) byPv[mpv] = {type:sm[1], val:+sm[2], depth:dep, pv};
+            }
           }
         } else if(l.startsWith("bestmove")){
           this.off(f);
           const bm = l.split(" ")[1];
-          res(Object.assign({type:"cp", val:0, pv:[]}, last, {best: (bm && bm !== "(none)") ? bm : null}));
+          const p1 = byPv[1] || {type:"cp", val:0, pv:[]};
+          const p2 = byPv[2] || null;
+          res(Object.assign({type:"cp", val:0, pv:[]}, p1, {
+            best: (bm && bm !== "(none)") ? bm : null,
+            alt: p2 ? {type:p2.type, val:p2.val, move:p2.pv[0] || null} : null
+          }));
         }
       };
       this.on(f);
@@ -775,30 +789,103 @@ function parseGame(g){
 async function evalPos(fen, depth, eng){
   eng = eng || S.engine;
   const c = new Chess(fen), turn = c.turn();
-  if(c.in_checkmate()) return {cpW: turn === "w" ? -10000 : 10000, mate:0, best:null, pv:[]};
-  if(c.game_over()) return {cpW:0, mate:null, best:null, pv:[]};
+  if(c.in_checkmate()) return {cpW: turn === "w" ? -10000 : 10000, cpW2:null, mate:0, best:null, pv:[]};
+  if(c.game_over()) return {cpW:0, cpW2:null, mate:null, best:null, pv:[]};
   const r = await eng.analyse(fen, depth);
-  let cp = r.type === "mate" ? Math.sign(r.val) * (10000 - Math.abs(r.val) * 10) : r.val;
+  const toCpW = o => {
+    const v = o.type === "mate" ? Math.sign(o.val) * (10000 - Math.abs(o.val) * 10) : o.val;
+    return turn === "b" ? -v : v;
+  };
   let mate = r.type === "mate" ? r.val : null;
-  if(turn === "b"){ cp = -cp; if(mate != null) mate = -mate; }
-  return {cpW:cp, mate, best:r.best, pv:r.pv || []};
+  if(turn === "b" && mate != null) mate = -mate;
+  return {cpW:toCpW(r), cpW2: r.alt ? toCpW(r.alt) : null, mate, best:r.best, pv:r.pv || []};
 }
 
-function classifyMove(e0, e1, color, uci){
+function flipFenTurn(fen){
+  const p = fen.split(" ");
+  if(p.length < 4) return null;
+  p[1] = p[1] === "w" ? "b" : "w";
+  p[3] = "-";
+  return p.join(" ");
+}
+function seeOnSq(c, sq, depth){
+  depth = depth == null ? 6 : depth;
+  if(depth <= 0) return 0;
+  const victim = c.get(sq);
+  if(!victim || victim.color === c.turn() || victim.type === "k") return 0;
+  const caps = c.moves({verbose:true}).filter(m => m.to === sq);
+  if(!caps.length) return 0;
+  caps.sort((a, b) => (PVAL[a.piece] || 9) - (PVAL[b.piece] || 9) || (a.promotion ? 1 : 0) - (b.promotion ? 1 : 0));
+  const best = caps[0];
+  const gain = (PVAL[victim.type] || 0) + (best.promotion ? (PVAL[best.promotion] - 1) : 0);
+  c.move(best);
+  const res = Math.max(0, gain - seeOnSq(c, sq, depth - 1));
+  c.undo();
+  return res;
+}
+function detectSacrifice(fen0, uci){
+  if(!fen0 || !uci || uci.length < 4) return null;
+  try{
+    const c0 = new Chess(fen0);
+    const inCheck0 = c0.in_check();
+    const c1 = new Chess(fen0);
+    const m = c1.move({from:uci.slice(0,2), to:uci.slice(2,4), promotion:uci[4]});
+    if(!m || /#/.test(m.san) || m.promotion) return null;
+    const capVal = m.captured ? (PVAL[m.captured] || 0) : 0;
+    if(PVAL[m.piece] >= 3){
+      const see1 = seeOnSq(c1, m.to);
+      if(see1 >= 2 && (see1 - capVal) >= 1){
+        return {kind:"land", piece:m.piece, sq:m.to, see:see1, capVal};
+      }
+    }
+    const fl = !inCheck0 ? flipFenTurn(fen0) : null;
+    const cf = fl ? new Chess(fl) : null;
+    const FILES = "abcdefgh";
+    for(let r=1;r<=8;r++) for(let fi=0;fi<8;fi++){
+      const sq = FILES[fi] + r;
+      if(sq === m.to) continue;
+      const pc = c1.get(sq);
+      if(!pc || pc.color !== m.color || PVAL[pc.type] < 3) continue;
+      const see1 = seeOnSq(c1, sq);
+      if(see1 < 2) continue;
+      const see0 = cf ? seeOnSq(cf, sq) : 0;
+      if(see0 < 2){
+        return {kind:"expose", piece:pc.type, sq, see:see1, seeBefore:see0};
+      }
+    }
+  }catch(e){}
+  return null;
+}
+
+function classifyMove(e0, e1, color, uci, fen0){
   const sgn = color === "w" ? 1 : -1;
   const wb = winPct(sgn * e0.cpW), wa = winPct(sgn * e1.cpW);
-  let loss = Math.max(0, wb - wa), cls;
+  const rawLoss = Math.max(0, wb - wa);
+  let loss = rawLoss, cls, sac = null;
   if(e0.best && e0.best === uci){ loss = 0; cls = "best"; }
   else if(loss >= 25) cls = "blun";
   else if(loss >= 15) cls = "mist";
   else if(loss >= 8)  cls = "inacc";
   else cls = "good";
-  return {loss, cls, acc: accOfLoss(loss)};
+
+  const notImmediateM1 = !(e0.mate != null && sgn * e0.mate === 1);
+  const sacEligible = fen0 && uci && notImmediateM1 && wa >= 42 &&
+    (e0.mate != null || sgn * e0.cpW < 1000) &&
+    ((e0.best && e0.best === uci) || (rawLoss <= 2.5 && (sgn * e0.cpW) - (sgn * e1.cpW) <= 120));
+  if(sacEligible){
+    sac = detectSacrifice(fen0, uci);
+    if(sac) cls = "brilliant";
+  }
+  if(cls !== "brilliant" && e0.best && e0.best === uci && e0.cpW2 != null && wa >= 40){
+    const w2 = winPct(sgn * e0.cpW2);
+    if(wb - w2 >= 12) cls = "great";
+  }
+  return {loss, cls, acc: accOfLoss(loss), sac};
 }
 function computeInfo(){
   S.info = S.moves.map((m, i) => {
     const e0 = S.evals[i], e1 = S.evals[i+1];
-    return (e0 && e1) ? classifyMove(e0, e1, m.color, m.uci) : null;
+    return (e0 && e1) ? classifyMove(e0, e1, m.color, m.uci, S.fens[i]) : null;
   });
 }
 
@@ -1014,7 +1101,7 @@ function renderBoard(){
       if(S.v.cursor > 0){
         last = S.v.moves[S.v.cursor - 1];
         const e0 = S.v.evals[S.v.cursor - 1], e1 = S.v.evals[S.v.cursor];
-        if(e0 && e1) lastInf = classifyMove(e0, e1, last.color, last.uci);
+        if(e0 && e1) lastInf = classifyMove(e0, e1, last.color, last.uci, last.fen0);
       }
     } else if(S.idx > 0){
       last = S.moves[S.idx - 1];
@@ -1154,7 +1241,7 @@ function playerNames(){
 }
 
 function accuracySummary(){
-  const out = {w:{n:0,sum:0,avg:0,c:{inacc:0,mist:0,blun:0}}, b:{n:0,sum:0,avg:0,c:{inacc:0,mist:0,blun:0}}};
+  const out = {w:{n:0,sum:0,avg:0,c:{brilliant:0,great:0,inacc:0,mist:0,blun:0}}, b:{n:0,sum:0,avg:0,c:{brilliant:0,great:0,inacc:0,mist:0,blun:0}}};
   S.info.forEach((inf, i) => {
     if(!inf) return;
     const o = out[S.moves[i].color];
@@ -1169,13 +1256,17 @@ function renderSummary(){
   const g = S.game;
   if(!g || !S.info.some(Boolean)){ $("summary").textContent = "—"; return; }
   const a = accuracySummary();
+  const hasBril = (a.w.c.brilliant + a.b.c.brilliant + a.w.c.great + a.b.c.great) > 0;
   const row = (name, o) =>
     `<div>${esc(name)}</div><div><b>${o.avg.toFixed(1)}%</b></div>` +
-    `<div class="cnt"><span class="t-inacc" title="Noaniqlik">${o.c.inacc}</span>` +
+    `<div class="cnt">` +
+    (o.c.brilliant ? `<span class="t-bril" title="Brilyant">${o.c.brilliant}!!</span>` : "") +
+    (o.c.great ? `<span class="t-great" title="Kuchli yurish">${o.c.great}!</span>` : "") +
+    `<span class="t-inacc" title="Noaniqlik">${o.c.inacc}</span>` +
     `<span class="t-mist" title="Xato">${o.c.mist}</span>` +
     `<span class="t-blun" title="Qo'pol xato">${o.c.blun}</span></div>`;
   $("summary").innerHTML =
-    `<div class="sumgrid"><div class="h">O'yinchi</div><div class="h">Aniqlik</div><div class="h">?! / ? / ??</div>` +
+    `<div class="sumgrid"><div class="h">O'yinchi</div><div class="h">Aniqlik</div><div class="h">${hasBril ? "!! / ! / " : ""}?! / ? / ??</div>` +
     row(g.white.username + " (oq)", a.w) + row(g.black.username + " (qora)", a.b) + `</div>` +
     `<div class="muted" style="margin-top:8px;font-size:12px">Aniqlik formulasi taxminiy (lichess usuli) — chess.com raqamlari bilan aynan mos kelmaydi.</div>`;
 }
@@ -1305,7 +1396,20 @@ function renderMoveInfo(){
       }
     } else {
       h += `<div class="exp-card what"><h3>📌 Nima bo'ldi?</h3><p>${esc(describeMoveUz(S.fens[i], m))}</p></div>`;
-      if(inf && inf.cls === "best"){
+      if(inf && inf.cls === "brilliant"){
+        const s = inf.sac;
+        let msg = "Ajoyib qurbonlik! ";
+        if(s && s.kind === "expose"){
+          msg += `${PNAME_CAP[s.piece] || "Dona"}ni (${s.sq} katagida) raqib zarbasi ostida qoldirib, eng kuchli taktik imkoniyatni topdingiz.`;
+        } else if(s && s.kind === "land"){
+          msg += `${PNAME_CAP[s.piece] || "Dona"}ni ${s.sq} katagida himoyalangan maydonga qurbon qilib hal qiluvchi ustunlikka erishdingiz.`;
+        } else {
+          msg += "Taktik qurbonlik bilan eng kuchli yurishni topdingiz.";
+        }
+        h += `<div class="exp-card bril"><h3>💎 Brilyant yurish !!</h3><p>${esc(msg)}</p></div>`;
+      } else if(inf && inf.cls === "great"){
+        h += `<div class="exp-card great"><h3>⚡ Kuchli yurish !</h3><p>Bu pozitsiyadagi yagona eng to'g'ri va hal qiluvchi yurishni topdingiz.</p></div>`;
+      } else if(inf && inf.cls === "best"){
         h += `<div class="exp-card best"><h3>★ Eng kuchli yurish</h3><p>Engine ham aynan shu yurishni tanlagan!</p></div>`;
       } else if(e0 && e0.best && e0.best !== m.uci){
         h += `<div class="exp-card best"><h3>💡 Yaxshi yurish</h3><p>Sizning yurishingiz yaxshi. Engine esa <b>${esc(describeMoveUz(S.fens[i], e0.best))}</b> variantini biroz kuchliroq deb topgan.</p>` +
@@ -1339,11 +1443,15 @@ function varInfoHtml(){
     const mv = v.moves[k-1], e0 = v.evals[k-1];
     h += `<div class="exp-card what"><h3>📌 Hozirgi qadam</h3><p>${esc(describeMoveUz(mv.fen0, mv))}</p>`;
     if(e0 && e && v.mode === "custom"){
-      const inf = classifyMove(e0, e, mv.color, mv.uci);
+      const inf = classifyMove(e0, e, mv.color, mv.uci, mv.fen0);
       h += `<div style="margin-top:4px">Sifati: ${tagHtml(inf)}</div>`;
       if(inf.loss >= 8){
         const ex = explainStructured({fen0:mv.fen0, mv, color:mv.color, e0, e1:e});
         if(ex) h += `<div style="margin-top:6px">${ex.whyBody}${ex.whyPills}</div>`;
+      } else if(inf.cls === "brilliant"){
+        h += `<div class="muted" style="margin-top:4px">Ajoyib qurbonlik! Taktik jihatdan eng kuchli davom.</div>`;
+      } else if(inf.cls === "great"){
+        h += `<div class="muted" style="margin-top:4px">Pozitsiyadagi yagona eng kuchli yurish!</div>`;
       } else if(inf.cls === "best"){
         h += `<div class="muted" style="margin-top:4px">Engine ham shu yurishni tanlagan edi.</div>`;
       }
@@ -1410,7 +1518,7 @@ function renderMoves(autoScroll){
       if(i % 2 === 0) html += `<div class="n">${i/2+1}.</div>`;
       const inf = S.info[i];
       const c = inf ? CLS[inf.cls] : null;
-      const sym = c && (c.css === "inacc" || c.css === "mist" || c.css === "blun" || c.css === "best") ? c.sym : "";
+      const sym = c && (c.css === "bril" || c.css === "great" || c.css === "inacc" || c.css === "mist" || c.css === "blun" || c.css === "best") ? c.sym : "";
       html += `<button data-i="${i+1}" class="${S.idx === i+1 && !S.v ? "cur " : ""}${c ? "c-" + c.css : ""}">` +
               `<span>${esc(uzSanCompact(m.san))}</span><i>${sym}</i></button>`;
     });
@@ -1920,7 +2028,7 @@ $("promoModal").addEventListener("click", e => {
 });
 
 /* ---------- Kesh (oxirgi o'yin) va ustuvor analiz ---------- */
-const CACHE_KEY = "ca_cached_game_v1";
+const CACHE_KEY = "ca_cached_game_v2";
 function saveGameCache(){
   if(!S.game || !S.evals.length) return;
   try{
