@@ -168,6 +168,18 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .cand-desc{font-size:12.5px;color:var(--muted);margin-top:3px}
 .cand-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .cand-actions button{font-size:12px;padding:4px 9px;border-radius:5px}
+.exp-card.cct{border-left-color:#f59e0b;background:rgba(245,158,11,.09)}
+.cct-grid{display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:12.8px}
+.cct-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.cct-lbl{font-weight:700;color:#fcd34d;min-width:118px}
+.cct-pill{display:inline-block;padding:1px 7px;border-radius:5px;background:#2b2824;border:1px solid #45403a;font-size:12px;color:#eceae4}
+.cct-pill.good{border-color:rgba(129,182,76,.55);color:#d9f99d}
+.cct-pill.danger{border-color:rgba(217,68,59,.55);color:#fecaca}
+.exp-card.bot{border-left-color:#38bdf8;background:rgba(56,189,248,.1)}
+.bot-bar{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.bot-chip{font-size:12px;padding:4px 8px;border-radius:6px;background:#262320;border:1px solid var(--line);color:var(--muted)}
+.bot-chip.active{background:var(--accent);border-color:var(--accent);color:#10150a;font-weight:700}
+.bot-warn{margin-top:8px;padding:9px 11px;border-radius:7px;background:rgba(217,68,59,.14);border:1px solid var(--blun)}
 .move-pill-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .move-pill{background:#2d2a26;border:1px solid #413d38;border-radius:5px;padding:3px 7px;font-size:12.5px;line-height:1.35;color:#e5e3df}
 .move-pill.b{background:#22201d;color:#d0cec9}
@@ -290,6 +302,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
   <button id="go" class="primary">Analiz qilish</button>
   <button id="bWatch" title="Chess.com'da o'yiningiz tugashi bilan avtomatik yuklab analiz qiladi">📡 Live kuzatuv</button>
   <button id="bFree" title="Bo'sh taxtada boshidan o'zingiz yurib jonli Stockfish tahlilini ko'ring">♟️ Erkin jonli taxta</button>
+  <button id="bBot" title="Stockfish botiga qarshi murabbiy yordamida mashq o'yini">🤖 Bot bilan mashq</button>
   <button id="bLearn" class="learn-btn" title="O'zbek tilidagi shaxmat darsliklari va kitoblari">📚 Darslik &amp; Kitoblar</button>
   <a id="apkBtn" class="apk-btn" href="./chess-analyzer.apk" download="chess-analyzer.apk" title="Android uchun APK faylni yuklab olish">📱 APK</a>
   <select id="gameSel" disabled><option>O'yinlar ro'yxati</option></select>
@@ -352,6 +365,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
         <div class="flt-group">
           <button id="fltAll" class="flt-btn active">Barchasi</button>
           <button id="fltErr" class="flt-btn">⚠️ Faqat xatolar</button>
+          <button id="bTrainErr" class="flt-btn" title="O'yindagi xatolaringizni interaktiv mashq qilib tuzating" disabled>🎯 Mashq</button>
         </div>
       </div>
       <div id="moves"></div>
@@ -457,8 +471,14 @@ const S = {
   lesson:null, learnTab:"lessons", learnCat:"all", openBook:null,
   practiceTimer:null,
   practice:{active:false, waiting:false, mistakes:0, hints:0, hintLevel:0, feedback:"", feedbackType:"", done:false, quizAns:null},
-  doneLessons:{}
+  doneLessons:{},
+  errTrainer:{active:false, items:[], cur:0, solved:0, mistakes:0, hints:0, hintLevel:0, doneItem:false, feedback:"", feedbackType:""},
+  botTimer:null,
+  botGame:{active:false, userColor:"w", elo:1200, coachWarn:true, waitingBot:false, pendingWarn:null, hintLevel:0, lastFeedback:"", lastType:""}
 };
+function clearBotTimer(){
+  if(S.botTimer){ clearTimeout(S.botTimer); S.botTimer = null; }
+}
 
 function isPracticeLocked(){
   return !!(S.lesson && S.practice.active && !S.practice.done);
@@ -1188,6 +1208,34 @@ function getBoardArrows(){
     }
     return arrows;
   }
+  if(S.errTrainer.active){
+    const et = S.errTrainer, it = et.items[et.cur];
+    if(it){
+      if(!et.doneItem && et.hintLevel >= 2){
+        arrows.push({from:it.bestUci.slice(0,2), to:it.bestUci.slice(2,4), kind:"next"});
+      } else if(et.doneItem){
+        arrows.push({from:it.bestUci.slice(0,2), to:it.bestUci.slice(2,4), kind:"best"});
+        arrows.push({from:it.playedUci.slice(0,2), to:it.playedUci.slice(2,4), kind:"bad", cls:it.cls});
+      }
+    }
+    return arrows;
+  }
+  if(S.botGame.active){
+    const bg = S.botGame;
+    if(bg.pendingWarn){
+      const pw = bg.pendingWarn, m = S.moves[pw.plyIdx];
+      if(m) arrows.push({from:m.from, to:m.to, kind:"bad", cls:pw.inf.cls});
+      if(pw.e1 && pw.e1.pv && pw.e1.pv.length){
+        const tu = pw.e1.pv[0];
+        arrows.push({from:tu.slice(0,2), to:tu.slice(2,4), kind:"threat"});
+      }
+      if(pw.e0 && pw.e0.best) arrows.push({from:pw.e0.best.slice(0,2), to:pw.e0.best.slice(2,4), kind:"best"});
+    } else if(!bg.waitingBot && bg.hintLevel >= 2){
+      const ev = S.evals[S.idx];
+      if(ev && ev.best) arrows.push({from:ev.best.slice(0,2), to:ev.best.slice(2,4), kind:"next"});
+    }
+    return arrows;
+  }
   if(S.freeMode){
     const curEv = S.evals[S.idx];
     const cands = getCandidateLines(curEv);
@@ -1298,8 +1346,14 @@ function renderBoard(){
     c.moves({square:S.sel, verbose:true}).forEach(m => { legal[m.to] = m.captured ? "cap" : "dot"; });
   }
 
-  const hintFrom = (S.lesson && S.practice.active && !S.practice.done && S.practice.hintLevel >= 1 && S.idx < S.moves.length)
-    ? S.moves[S.idx].from : null;
+  let hintFrom = null;
+  if(S.lesson && S.practice.active && !S.practice.done && S.practice.hintLevel >= 1 && S.idx < S.moves.length){
+    hintFrom = S.moves[S.idx].from;
+  } else if(S.errTrainer.active && !S.errTrainer.doneItem && !S.v && S.errTrainer.hintLevel >= 1 && S.errTrainer.items[S.errTrainer.cur]){
+    hintFrom = S.errTrainer.items[S.errTrainer.cur].bestUci.slice(0, 2);
+  } else if(S.botGame.active && !S.botGame.waitingBot && !S.botGame.pendingWarn && !S.v && S.botGame.hintLevel >= 1 && S.evals[S.idx] && S.evals[S.idx].best){
+    hintFrom = S.evals[S.idx].best.slice(0, 2);
+  }
   let html = "";
   for(let r=0;r<8;r++) for(let f=0;f<8;f++){
     const rr = S.flipped ? 7-r : r, ff = S.flipped ? 7-f : f;
@@ -1463,6 +1517,509 @@ function tagHtml(inf){
   return `<span class="tag t-${c.css}">${c.label}${c.sym ? " " + c.sym : ""}</span>`;
 }
 
+/* ---------- 1) CCT (Shoh - Olish - Tahdid) ---------- */
+function analyzeCCT(fen){
+  if(!fen) return null;
+  try{
+    const c = new Chess(fen);
+    if(c.game_over()) return null;
+    const legal = c.moves({verbose:true});
+    const checks = [], captures = [];
+    for(const m of legal){
+      if(/[\+#]/.test(m.san)){
+        const c1 = new Chess(fen);
+        c1.move({from:m.from, to:m.to, promotion:m.promotion});
+        const see1 = seeOnSq(c1, m.to);
+        const cap = m.captured ? (PVAL[m.captured] || 0) : 0;
+        checks.push({san:m.san, uci:m.from+m.to+(m.promotion||""), safe: see1 <= cap});
+      }
+      if(m.captured){
+        const c1 = new Chess(fen);
+        c1.move({from:m.from, to:m.to, promotion:m.promotion});
+        const net = (PVAL[m.captured] || 0) - seeOnSq(c1, m.to);
+        captures.push({san:m.san, uci:m.from+m.to+(m.promotion||""), net, capVal: PVAL[m.captured] || 0});
+      }
+    }
+    checks.sort((a, b) => (b.safe ? 1 : 0) - (a.safe ? 1 : 0));
+    captures.sort((a, b) => b.net - a.net || b.capVal - a.capVal);
+    const threats = [];
+    if(c.in_check()){
+      threats.push("🚨 Shohingizga shoh berilgan — avval shohni qutqaring!");
+    } else {
+      const fl = flipFenTurn(fen);
+      if(fl){
+        try{
+          const cf = new Chess(fl);
+          const oppMoves = cf.moves({verbose:true});
+          const oppDanger = [];
+          for(const om of oppMoves){
+            if(om.captured && !/^k$/i.test(om.captured)){
+              const c2 = new Chess(fl);
+              c2.move({from:om.from, to:om.to, promotion:om.promotion});
+              const gain = (PVAL[om.captured] || 0) - seeOnSq(c2, om.to);
+              if(gain >= 1){
+                oppDanger.push({gain, text:`⚠️ ${om.to} katagidagi ${PNAME[om.captured]} xavf ostida (${uzSanCompact(om.san)})`});
+              }
+            } else if(/[\+#]/.test(om.san)){
+              const c2 = new Chess(fl);
+              c2.move({from:om.from, to:om.to, promotion:om.promotion});
+              if(seeOnSq(c2, om.to) === 0){
+                oppDanger.push({gain:0.5, text:`⚡ Raqibda xavfsiz shoh bor: ${uzSanCompact(om.san)}`});
+              }
+            }
+          }
+          oppDanger.sort((a, b) => b.gain - a.gain);
+          const seenT = new Set();
+          oppDanger.forEach(d => {
+            if(threats.length < 3 && !seenT.has(d.text)){ seenT.add(d.text); threats.push(d.text); }
+          });
+        }catch(_){}
+      }
+    }
+    return {checks: checks.slice(0, 4), captures: captures.slice(0, 4), threats};
+  }catch(_){ return null; }
+}
+function cctCardHtml(fen){
+  const cct = analyzeCCT(fen);
+  if(!cct) return "";
+  const chkHtml = cct.checks.length
+    ? cct.checks.map(x => `<span class="cct-pill${x.safe ? " good" : ""}">${esc(uzSanCompact(x.san))}${x.safe ? " ✓" : ""}</span>`).join("")
+    : `<span class="muted">yo'q</span>`;
+  const capHtml = cct.captures.length
+    ? cct.captures.map(x => `<span class="cct-pill${x.net > 0 ? " good" : ""}">${esc(uzSanCompact(x.san))}${x.net > 0 ? " (+" + x.net + ")" : ""}</span>`).join("")
+    : `<span class="muted">yo'q</span>`;
+  const thrHtml = cct.threats.length
+    ? cct.threats.map(t => `<span class="cct-pill danger">${esc(t)}</span>`).join("")
+    : `<span class="muted">bevosita material tahdidi ko'rinmadi</span>`;
+  return `<div class="exp-card cct">` +
+    `<h3>🧠 Fikrlash rejasi: Shoh · Olish · Tahdid (CCT)</h3>` +
+    `<div class="cct-grid">` +
+      `<div class="cct-row"><span class="cct-lbl">🚨 Raqib tahdidi:</span>${thrHtml}</div>` +
+      `<div class="cct-row"><span class="cct-lbl">⚡ Shoh berish:</span>${chkHtml}</div>` +
+      `<div class="cct-row"><span class="cct-lbl">⚔️ Urib olish:</span>${capHtml}</div>` +
+    `</div></div>`;
+}
+
+/* ---------- 2) Shaxsiy xato trenajyori ---------- */
+function collectErrorItems(preferAll){
+  if(!S.moves.length || !S.info.some(Boolean)) return [];
+  const u = (S.user || "").trim().toLowerCase();
+  let prefColor = null;
+  if(!preferAll && u && S.game){
+    if(S.game.white && String(S.game.white.username || "").toLowerCase() === u) prefColor = "w";
+    else if(S.game.black && String(S.game.black.username || "").toLowerCase() === u) prefColor = "b";
+  }
+  const all = [];
+  S.moves.forEach((m, i) => {
+    const inf = S.info[i], e0 = S.evals[i];
+    if(inf && inf.loss >= 8 && e0 && e0.best && e0.best !== m.uci){
+      all.push({
+        plyIdx:i, color:m.color, playedSan:m.san, playedUci:m.uci,
+        bestUci:e0.best, cls:inf.cls, loss:inf.loss, cpBest:e0.cpW,
+        pv:(e0.pv && e0.pv.length) ? e0.pv : [e0.best]
+      });
+    }
+  });
+  if(prefColor){
+    const mine = all.filter(x => x.color === prefColor);
+    if(mine.length) return mine;
+  }
+  return all;
+}
+function loadErrTrainerItem(k){
+  const et = S.errTrainer;
+  if(!et.active || !et.items.length) return;
+  const idx = Math.max(0, Math.min(et.items.length - 1, k));
+  const it = et.items[idx];
+  et.cur = idx;
+  et.doneItem = false;
+  et.hintLevel = 0;
+  const side = it.color === "w" ? "Oq" : "Qora";
+  const mNum = Math.floor(it.plyIdx / 2) + 1;
+  et.feedback = `🎯 ${mNum}-yurish (${side}): O'yinda "${uzSan(it.playedSan)}" o'ynalgan (${CLS[it.cls].label}). Eng yaxshi javobni taxtada toping!`;
+  et.feedbackType = "wait";
+  S.v = null;
+  S.sel = null;
+  S.warnMsg = "";
+  S.idx = it.plyIdx;
+  S.flipped = (it.color === "b");
+  renderAll(true);
+}
+function startErrorTrainer(startPlyIdx){
+  let items = collectErrorItems(false);
+  let cur = 0;
+  if(startPlyIdx != null){
+    let pos = items.findIndex(x => x.plyIdx === startPlyIdx);
+    if(pos < 0){
+      const all = collectErrorItems(true);
+      pos = all.findIndex(x => x.plyIdx === startPlyIdx);
+      if(pos >= 0){ items = all; cur = pos; }
+    } else cur = pos;
+  }
+  if(!items.length){
+    setMsg("Ushbu o'yinda mashq qilish uchun tahlil qilingan xato yurishlar topilmadi.", true);
+    return;
+  }
+  clearBotTimer();
+  stopAutoDemo();
+  S.botGame.active = false;
+  S.botGame.pendingWarn = null;
+  S.botGame.waitingBot = false;
+  S.freeMode = false;
+  S.lesson = null;
+  S.practice.active = false;
+  S.errTrainer = {active:true, items, cur, solved:0, mistakes:0, hints:0, hintLevel:0, doneItem:false, feedback:"", feedbackType:""};
+  updateModeButtons();
+  loadErrTrainerItem(cur);
+}
+function stopErrorTrainer(){
+  S.errTrainer.active = false;
+  S.sel = null;
+  renderAll(true);
+}
+function giveErrTrainerHint(){
+  const et = S.errTrainer;
+  if(!et.active || et.doneItem || !et.items.length) return;
+  et.hints++;
+  et.hintLevel = Math.min(2, et.hintLevel + 1);
+  const it = et.items[et.cur];
+  const fromSq = it.bestUci.slice(0, 2);
+  const p = new Chess(S.fens[S.idx]).get(fromSq);
+  const pname = p ? PNAME_CAP[p.type] : "Dona";
+  et.feedback = et.hintLevel === 1
+    ? `💡 Maslahat 1/2: ${fromSq} katagidagi ${pname} bilan yurishni o'ylab ko'ring.`
+    : `💡 Maslahat 2/2: Strelka bilan ko'rsatilgan yo'nalishda yuring!`;
+  et.feedbackType = "wait";
+  renderAll(false);
+}
+function revealErrTrainerMove(){
+  const et = S.errTrainer;
+  if(!et.active || et.doneItem || !et.items.length) return;
+  const it = et.items[et.cur];
+  et.hints += 2;
+  et.doneItem = true;
+  et.hintLevel = 2;
+  const bestDesc = describeMoveUz(S.fens[S.idx], it.bestUci);
+  et.feedback = `👁 To'g'ri javob: ${bestDesc}.`;
+  et.feedbackType = "wait";
+  renderAll(false);
+}
+function errTrainerCardHtml(){
+  const et = S.errTrainer;
+  if(!et.active || !et.items.length) return "";
+  const it = et.items[et.cur];
+  const clsCls = et.feedbackType === "ok" ? " ok" : et.feedbackType === "err" ? " err" : "";
+  const mNum = Math.floor(it.plyIdx / 2) + 1;
+  const side = it.color === "w" ? "Oq" : "Qora";
+  const bestSan = uciToSan(S.fens[S.idx], it.bestUci);
+  const ansHtml = et.doneItem
+    ? `<div class="exp-card best" style="margin-top:8px"><h3>💡 To'g'ri davom: ${esc(uzSan(bestSan))}</h3>${stepsToPills(S.fens[S.idx], it.pv, 6)}<div><button class="act-btn best" data-act="playbest_et">▶ Taxtada davomini ko'rish</button></div></div>`
+    : cctCardHtml(S.fens[S.idx]);
+  return `<div class="exp-card practice">` +
+    `<h3>🎯 Xatolaringizdan shaxsiy mashq (${et.cur + 1} / ${et.items.length})</h3>` +
+    `<div class="muted" style="font-size:12.5px">Yurish: <b>${mNum} (${side})</b> · Topildi: <b>${et.solved}</b> · Xatolar: <b>${et.mistakes}</b> · Yordam: <b>${et.hints}</b></div>` +
+    `<div class="p-status${clsCls}">${esc(et.feedback)}</div>` +
+    ansHtml +
+    `<div class="btns" style="margin-top:8px">` +
+      (!et.doneItem ? `<button data-act="errhint">💡 Maslahat (${et.hintLevel}/2)</button><button data-act="errreveal">👁 Javobni ko'rsatish</button>` : "") +
+      `<button data-act="errprev"${et.cur === 0 ? " disabled" : ""}>◀ Oldingi</button>` +
+      `<button data-act="errnext"${et.cur >= et.items.length - 1 ? " disabled" : ""} class="${et.doneItem && et.cur < et.items.length - 1 ? "primary" : ""}">Keyingi xato ▶</button>` +
+      `<button data-act="errstop">✕ Mashqdan chiqish</button>` +
+    `</div></div>`;
+}
+
+/* ---------- 3) Stockfish Bot + Murabbiy himoyasi ---------- */
+const BOT_LEVELS = {
+  800:{elo:800, title:"🌱 Boshlovchi (~800)", depth:4, randPct:45},
+  1200:{elo:1200, title:"⚔️ Havaskor (~1200)", depth:6, randPct:25},
+  1600:{elo:1600, title:"🏅 Klub (~1600)", depth:9, randPct:10},
+  2100:{elo:2100, title:"👑 Usta (~2100)", depth:12, randPct:0},
+  2500:{elo:2500, title:"🤖 Maksimum (Stockfish 19)", depth:14, randPct:0}
+};
+function pickBotMove(fen, ev, lvl){
+  const cands = getCandidateLines(ev);
+  if(cands.length){
+    if(lvl.randPct > 0 && cands.length > 1 && Math.random() * 100 < lvl.randPct){
+      const altPool = cands.slice(1, 3);
+      return altPool[Math.floor(Math.random() * altPool.length)].uci;
+    }
+    return cands[0].uci;
+  }
+  try{
+    const lm = new Chess(fen).moves({verbose:true});
+    if(lm.length) return lm[0].from + lm[0].to + (lm[0].promotion || "");
+  }catch(_){}
+  return null;
+}
+function startBotGame(opts){
+  stopAutoDemo();
+  clearPracticeTimer();
+  clearBotTimer();
+  closePromoModal();
+  exitVar(true);
+  const run = ++S.run;
+  if(S.engine) S.engine.stop();
+  S.freeRun++;
+  if(S.engine2) S.engine2.stop();
+  S.freeMode = false;
+  S.lesson = null;
+  S.practice.active = false;
+  S.errTrainer.active = false;
+  const userColor = (opts && opts.userColor) || S.botGame.userColor || "w";
+  const elo = (opts && opts.elo) || S.botGame.elo || 1200;
+  const coachWarn = (opts && opts.coachWarn !== undefined) ? !!opts.coachWarn : S.botGame.coachWarn;
+  const lvl = BOT_LEVELS[elo] || BOT_LEVELS[1200];
+  S.botGame = {active:true, userColor, elo:lvl.elo, coachWarn, waitingBot:false, pendingWarn:null, hintLevel:0, lastFeedback:"", lastType:""};
+  S.game = {
+    white:{username: userColor === "w" ? "Siz (Mashq)" : lvl.title, rating: userColor === "w" ? "" : lvl.elo, result:""},
+    black:{username: userColor === "b" ? "Siz (Mashq)" : lvl.title, rating: userColor === "b" ? "" : lvl.elo, result:""},
+    time_class:"murabbiy bot", rules:"chess"
+  };
+  S.fens = [new Chess().fen()];
+  S.moves = [];
+  S.evals = [null];
+  S.info = [];
+  S.idx = 0;
+  S.flipped = (userColor === "b");
+  S.sel = null;
+  S.warnMsg = "";
+  $("gameSel").disabled = true;
+  updateModeButtons();
+  renderAll(true);
+  setMsg(`🤖 Bot bilan mashq o'yini boshlandi (${lvl.title}) — ${userColor === "w" ? "Siz oq" : "Siz qora"} donalarda!`);
+  if(userColor === "b"){
+    scheduleBotReply(run);
+  } else {
+    preEvalBotStart(run);
+  }
+}
+async function preEvalBotStart(run){
+  await S.busy;
+  if(run !== S.run || !S.botGame.active || S.idx !== 0 || S.evals[0]) return;
+  let resolveBusy;
+  S.busy = new Promise(r => resolveBusy = r);
+  try{
+    await ensureEngine();
+    const d = Math.min(12, +$("depth").value || 12);
+    const ev = await evalPos(S.fens[0], d, S.engine);
+    if(run === S.run && S.botGame.active && !S.evals[0]){
+      S.evals[0] = ev;
+      renderEvalBar(); renderMoveInfo();
+      setProgress(1, 1, "Bot o'yini tayyor — yurishingizni qiling");
+    }
+  }catch(_){
+  }finally{
+    resolveBusy();
+  }
+}
+function scheduleBotReply(run){
+  clearBotTimer();
+  if(run !== S.run || !S.botGame.active) return;
+  S.botGame.waitingBot = true;
+  renderMoveInfo();
+  setProgress(0, 1, "🤖 Bot o'ylamoqda…");
+  S.botTimer = setTimeout(async () => {
+    S.botTimer = null;
+    if(run !== S.run || !S.botGame.active) return;
+    await S.busy;
+    if(run !== S.run || !S.botGame.active) return;
+    let resolveBusy;
+    S.busy = new Promise(r => resolveBusy = r);
+    try{
+      await ensureEngine();
+      const idx = S.moves.length;
+      const fen = S.fens[idx];
+      const ch = new Chess(fen);
+      if(ch.game_over()){ S.botGame.waitingBot = false; renderAll(true); return; }
+      const lvl = BOT_LEVELS[S.botGame.elo] || BOT_LEVELS[1200];
+      let ev = S.evals[idx];
+      if(!ev || lvl.depth > 12){
+        ev = await evalPos(fen, lvl.depth, S.engine);
+        if(run !== S.run || !S.botGame.active) return;
+        S.evals[idx] = ev;
+      }
+      const uci = pickBotMove(fen, ev, lvl);
+      if(uci){
+        const m = ch.move({from:uci.slice(0,2), to:uci.slice(2,4), promotion:uci[4]});
+        if(m){
+          S.fens.push(ch.fen());
+          S.moves.push({
+            san:m.san, from:m.from, to:m.to, uci:m.from+m.to+(m.promotion||""),
+            color:m.color, flags:m.flags, piece:m.piece, captured:m.captured, promotion:m.promotion
+          });
+          S.evals.push(null);
+          S.idx = S.moves.length;
+          computeInfo();
+          const newFen = ch.fen();
+          if(!ch.game_over()){
+            const cd = Math.min(12, +$("depth").value || 12);
+            const evUser = await evalPos(newFen, cd, S.engine);
+            if(run === S.run && S.botGame.active){
+              S.evals[S.idx] = evUser;
+              computeInfo();
+            }
+          }
+          setProgress(1, 1, `Bot yurishi: ${uzSan(m.san)} — Navbat sizda`);
+        }
+      }
+      S.botGame.waitingBot = false;
+      renderAll(true);
+    }catch(e){
+      S.botGame.waitingBot = false;
+      setMsg("Bot xatosi: " + (e && e.message || e), true);
+      renderAll(false);
+    }finally{
+      resolveBusy();
+    }
+  }, 260);
+}
+async function processBotTurnEval(prevIdx){
+  const run = S.run;
+  await S.busy;
+  if(run !== S.run || !S.botGame.active) return;
+  let resolveBusy, wantReply = false;
+  S.busy = new Promise(r => resolveBusy = r);
+  S.botGame.waitingBot = true;
+  renderMoveInfo();
+  try{
+    await ensureEngine();
+    const coachDepth = Math.min(12, +$("depth").value || 12);
+    if(!S.evals[prevIdx]){
+      const e0 = await evalPos(S.fens[prevIdx], coachDepth, S.engine);
+      if(run !== S.run || !S.botGame.active) return;
+      S.evals[prevIdx] = e0;
+    }
+    const curIdx = prevIdx + 1;
+    const e1 = await evalPos(S.fens[curIdx], coachDepth, S.engine);
+    if(run !== S.run || !S.botGame.active) return;
+    S.evals[curIdx] = e1;
+    computeInfo();
+    const ch = new Chess(S.fens[curIdx]);
+    if(ch.game_over()){
+      S.botGame.waitingBot = false;
+      S.botGame.lastFeedback = ch.in_checkmate() ? "🏁 O'yin MAT bilan yakunlandi!" : "🏁 O'yin durang bilan yakunlandi.";
+      S.botGame.lastType = "ok";
+      setProgress(1, 1, S.botGame.lastFeedback);
+      renderAll(true);
+      return;
+    }
+    const inf = S.info[prevIdx], e0 = S.evals[prevIdx], m = S.moves[prevIdx];
+    if(S.botGame.coachWarn && inf && inf.loss >= 10 && e0 && e0.best && e0.best !== m.uci){
+      S.botGame.pendingWarn = {plyIdx:prevIdx, inf, e0, e1};
+      S.botGame.waitingBot = false;
+      S.botGame.lastFeedback = "";
+      setProgress(1, 1, "⚠️ Murabbiy ogohlantirishi — qayta ko'rib chiqing");
+      renderAll(true);
+      return;
+    }
+    if(inf && inf.cls === "brilliant"){ S.botGame.lastFeedback = "💎 Brilyant qurbonlik!"; S.botGame.lastType = "ok"; }
+    else if(inf && inf.cls === "great"){ S.botGame.lastFeedback = "⚡ Ajoyib yagona kuchli yurish!"; S.botGame.lastType = "ok"; }
+    else if(inf && inf.cls === "best"){ S.botGame.lastFeedback = "★ Eng kuchli yurish!"; S.botGame.lastType = "ok"; }
+    else if(inf && inf.loss < 8){ S.botGame.lastFeedback = "✓ Yaxshi yurish."; S.botGame.lastType = "ok"; }
+    else { S.botGame.lastFeedback = "⚠️ Bu yurish biroz noaniq edi, ammo davom etamiz."; S.botGame.lastType = "err"; }
+    wantReply = true;
+    renderAll(false);
+  }catch(e){
+    S.botGame.waitingBot = false;
+    setMsg("Bot tahlil xatosi: " + (e && e.message || e), true);
+    renderAll(false);
+  }finally{
+    resolveBusy();
+  }
+  if(wantReply && run === S.run && S.botGame.active){
+    scheduleBotReply(run);
+  }
+}
+function botTakeback(){
+  if(!S.botGame.active || S.botGame.waitingBot) return;
+  clearBotTimer();
+  const bg = S.botGame;
+  let cut = S.moves.length;
+  if(bg.pendingWarn){
+    cut = bg.pendingWarn.plyIdx;
+    bg.pendingWarn = null;
+  } else if(S.moves.length >= 2){
+    const curTurn = new Chess(S.fens[S.moves.length]).turn();
+    cut = curTurn === bg.userColor ? S.moves.length - 2 : S.moves.length - 1;
+  } else if(S.moves.length === 1 && new Chess(S.fens[1]).turn() !== bg.userColor){
+    cut = 0;
+  } else return;
+  cut = Math.max(0, cut);
+  S.fens = S.fens.slice(0, cut + 1);
+  S.moves = S.moves.slice(0, cut);
+  S.evals = S.evals.slice(0, cut + 1);
+  S.idx = S.moves.length;
+  bg.hintLevel = 0;
+  bg.lastFeedback = "↩ Yurish bekor qilindi — endi boshqa yaxshiroq yurishni sinab ko'ring.";
+  bg.lastType = "wait";
+  computeInfo();
+  renderAll(true);
+  if(new Chess(S.fens[S.idx]).turn() !== bg.userColor){
+    scheduleBotReply(S.run);
+  }
+}
+function botContinueAfterWarn(){
+  if(!S.botGame.active || !S.botGame.pendingWarn) return;
+  S.botGame.pendingWarn = null;
+  S.botGame.lastFeedback = "Ogohlantirishga qaramay davom etildi.";
+  S.botGame.lastType = "wait";
+  scheduleBotReply(S.run);
+}
+function giveBotHint(){
+  if(!S.botGame.active || S.botGame.waitingBot || S.botGame.pendingWarn) return;
+  S.botGame.hintLevel = Math.min(2, S.botGame.hintLevel + 1);
+  renderAll(false);
+}
+function botCardHtml(){
+  const bg = S.botGame;
+  if(!bg.active) return "";
+  const lvlHtml = Object.values(BOT_LEVELS).map(l =>
+    `<button class="bot-chip${bg.elo === l.elo ? " active" : ""}" data-act="botelo" data-elo="${l.elo}">${l.elo}</button>`
+  ).join("");
+  const colHtml =
+    `<button class="bot-chip${bg.userColor === "w" ? " active" : ""}" data-act="botcolor" data-col="w">⬜ Oq</button>` +
+    `<button class="bot-chip${bg.userColor === "b" ? " active" : ""}" data-act="botcolor" data-col="b">⬛ Qora</button>` +
+    `<button class="bot-chip${bg.coachWarn ? " active" : ""}" data-act="botcoach">🛡️ Murabbiy himoyasi: ${bg.coachWarn ? "Yoqiq" : "O'chiq"}</button>`;
+
+  let warnH = "";
+  if(bg.pendingWarn){
+    const pw = bg.pendingWarn;
+    const ex = explainStructured({fen0:S.fens[pw.plyIdx], mv:S.moves[pw.plyIdx], color:S.moves[pw.plyIdx].color, e0:pw.e0, e1:pw.e1});
+    const bestDesc = describeMoveUz(S.fens[pw.plyIdx], pw.e0.best);
+    warnH = `<div class="bot-warn"><b>⚠️ Murabbiy ogohlantirishi (${CLS[pw.inf.cls].label} · −${pw.inf.loss.toFixed(0)}%):</b>` +
+      (ex ? `<div style="margin-top:4px;font-size:13px">${ex.whyBody}</div>` : "") +
+      `<div style="margin-top:4px;font-size:13px">💡 Kuchliroq yurish bor edi: <b>${esc(bestDesc)}</b></div>` +
+      `<div class="btns"><button data-act="bottakeback" class="primary">↩ Bekor qilib qayta yurish</button>` +
+      `<button data-act="botignorewarn">▶ Baribir davom etish</button></div></div>`;
+  }
+
+  let statusH = "";
+  if(bg.waitingBot) statusH = `<div class="p-status">🤖 Bot keyingi yurishni o'ylamoqda…</div>`;
+  else if(bg.lastFeedback){
+    const sc = bg.lastType === "ok" ? " ok" : bg.lastType === "err" ? " err" : "";
+    statusH = `<div class="p-status${sc}">${esc(bg.lastFeedback)}</div>`;
+  }
+  let hintH = "";
+  const ev = S.evals[S.idx];
+  if(!bg.pendingWarn && !bg.waitingBot && bg.hintLevel >= 1 && ev && ev.best){
+    const sq = ev.best.slice(0, 2);
+    const p = new Chess(S.fens[S.idx]).get(sq);
+    hintH = `<div class="p-status" style="margin-top:6px">💡 ${bg.hintLevel === 1 ? `${sq} katagidagi ${p ? PNAME_CAP[p.type] : "donani"} ko'ring.` : `Tavsiya: ${esc(describeMoveUz(S.fens[S.idx], ev.best))}`}</div>`;
+  }
+  const canTakeback = !bg.waitingBot && (bg.pendingWarn || S.moves.length >= (bg.userColor === "w" ? 2 : 1));
+  return `<div class="exp-card bot">` +
+    `<h3>🤖 Bot bilan mashq (${esc((BOT_LEVELS[bg.elo] || BOT_LEVELS[1200]).title)})</h3>` +
+    `<div class="bot-bar">${lvlHtml}</div>` +
+    `<div class="bot-bar">${colHtml}</div>` +
+    statusH + warnH + hintH +
+    (!bg.pendingWarn && !bg.waitingBot ? cctCardHtml(S.fens[S.idx]) : "") +
+    `<div class="btns">` +
+      `<button data-act="bothint"${bg.waitingBot || bg.pendingWarn ? " disabled" : ""}>💡 Maslahat (${bg.hintLevel}/2)</button>` +
+      `<button data-act="bottakeback"${canTakeback ? "" : " disabled"}>↩ Orqaga qaytarish</button>` +
+      `<button data-act="botrestart">🔄 Yangi o'yin</button>` +
+    `</div></div>`;
+}
+
 function freeCandidatesHtml(fen, e){
   if(!S.freeMode || S.v || !fen) return "";
   let ch;
@@ -1574,6 +2131,18 @@ function renderMoveInfo(){
     }
     if(S.v){ return (box.innerHTML = varInfoHtml()); }
     const e = S.evals[S.idx];
+    if(S.errTrainer.active){
+      const it = S.errTrainer.items[S.errTrainer.cur];
+      const mNum = it ? (Math.floor(it.plyIdx / 2) + 1) : 1;
+      return (box.innerHTML = `<div class="big">🎯 Xatoni tuzatish (${mNum}-yurish)</div>` +
+        `<div class="eval-row">Pozitsiya bahosi: <b style="color:var(--text)">${fmtEval(e)}</b></div>` +
+        errTrainerCardHtml() + NOTE);
+    }
+    if(S.botGame.active){
+      return (box.innerHTML = `<div class="big">🤖 Bot bilan mashq o'yini</div>` +
+        `<div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b> · Yurish: <b>${Math.ceil(S.moves.length / 2)}</b></div>` +
+        botCardHtml() + NOTE);
+    }
     const lesHtml = lessonCardHtml();
     if(S.idx === 0){
       const ttl = S.lesson ? S.lesson.title : (S.freeMode ? "Erkin jonli taxta" : "Boshlang'ich pozitsiya");
@@ -1585,7 +2154,7 @@ function renderMoveInfo(){
       box.innerHTML = `<div class="big">${esc(ttl)}</div><div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b></div>` +
         lesHtml +
         `<div class="exp-card what"><h3>📌 Boshlash uchun</h3><p>${sub}</p></div>` +
-        freeCandidatesHtml(S.fens[0], e) + freeControlsHtml(e) + NOTE;
+        (S.freeMode ? cctCardHtml(S.fens[0]) : "") + freeCandidatesHtml(S.fens[0], e) + freeControlsHtml(e) + NOTE;
       return box.innerHTML;
     }
     const i = S.idx - 1, m = S.moves[i], inf = S.info[i], e0 = S.evals[i];
@@ -1603,7 +2172,8 @@ function renderMoveInfo(){
              (ex.hasThreat ? `<div><button class="act-btn threat" data-act="playthreat">▶ Raqib qanday jazolashini taxtada ko'rish</button></div>` : "") + `</div>`;
         if(ex.hasBest){
           h += `<div class="exp-card best"><h3>💡 3. Qanday yurish kerak edi?</h3>${ex.bestBody}${ex.bestPills}` +
-               `<div><button class="act-btn best" data-act="playbest">▶ To'g'ri yurishni taxtada ko'rish</button></div></div>`;
+               `<div class="btns"><button class="act-btn best" data-act="playbest">▶ To'g'ri yurishni taxtada ko'rish</button>` +
+               `<button class="act-btn best" data-act="trainthis">🎯 Shu xatoni mashq qilish</button></div></div>`;
         }
       }
     } else {
@@ -1628,7 +2198,7 @@ function renderMoveInfo(){
              `<div><button class="act-btn best" data-act="playbest">▶ Engine variantini taxtada ko'rish</button></div></div>`;
       }
     }
-    return (box.innerHTML = h + freeCandidatesHtml(S.fens[S.idx], e) + freeControlsHtml(e) + NOTE);
+    return (box.innerHTML = h + (S.freeMode ? cctCardHtml(S.fens[S.idx]) : "") + freeCandidatesHtml(S.fens[S.idx], e) + freeControlsHtml(e) + NOTE);
   });
 }
 
@@ -1700,6 +2270,13 @@ function renderMoves(autoScroll){
   $("fltAll").className = S.onlyErrors ? "flt-btn" : "flt-btn active";
   $("fltErr").className = S.onlyErrors ? "flt-btn active" : "flt-btn";
   $("fltErr").textContent = errCount ? `⚠️ Faqat xatolar (${errCount})` : `⚠️ Faqat xatolar`;
+  const trBtn = $("bTrainErr");
+  if(trBtn){
+    const trCount = (S.freeMode || S.botGame.active || S.lesson) ? 0 : collectErrorItems(false).length;
+    trBtn.disabled = !trCount && !S.errTrainer.active;
+    trBtn.className = S.errTrainer.active ? "flt-btn active" : "flt-btn";
+    trBtn.textContent = trCount ? `🎯 Mashq (${trCount})` : "🎯 Mashq";
+  }
   const hideSpoiler = !!(S.lesson && S.practice.active && !S.practice.done);
 
   if(S.onlyErrors && !hideSpoiler){
@@ -1778,6 +2355,7 @@ function goto(i){
   stopAutoDemo();
   closePromoModal();
   exitVar(true);
+  S.errTrainer.active = false;
   S.warnMsg = "";
   S.idx = Math.max(0, Math.min(S.fens.length - 1, i));
   if(S.lesson && !S.practice.active && S.idx >= S.moves.length){
@@ -1944,6 +2522,63 @@ function applyUserMove(from, to, promo){
       badEl.classList.add("wrong-shake");
       setTimeout(() => badEl.classList.remove("wrong-shake"), 320);
     }
+    return;
+  }
+  if(S.errTrainer.active && !S.v){
+    const et = S.errTrainer, it = et.items[et.cur];
+    if(!it || et.doneItem) return;
+    const ch = new Chess(S.fens[S.idx]);
+    const m = ch.move({from, to, promotion:promo});
+    if(!m || m.color !== it.color) return;
+    const e0 = S.evals[S.idx];
+    const sgn = it.color === "w" ? 1 : -1;
+    let isGoodAlt = false;
+    if(e0 && Array.isArray(e0.lines)){
+      const hit = e0.lines.find(ln => ln.uci === uci);
+      if(hit && Math.max(0, winPct(sgn * e0.cpW) - winPct(sgn * hit.cpW)) <= 2.5) isGoodAlt = true;
+    }
+    if(uci === it.bestUci || isGoodAlt){
+      et.solved++;
+      et.doneItem = true;
+      et.hintLevel = 0;
+      S.sel = null; S.warnMsg = "";
+      et.feedback = `✅ Barakalla! Eng kuchli javobni topdingiz (${uzSan(m.san)}).`;
+      et.feedbackType = "ok";
+      renderAll(false);
+    } else {
+      et.mistakes++;
+      S.sel = null; S.warnMsg = "";
+      et.feedback = (uci === it.playedUci)
+        ? `❌ Bu siz o'yinda qilgan xato yurish (${uzSan(m.san)}). Boshqa kuchliroq davom qidiring!`
+        : `❌ "${uzSan(m.san)}" eng kuchli javob emas. Yana urinib ko'ring yoki 💡 Maslahat dan foydalaning!`;
+      et.feedbackType = "err";
+      renderAll(false);
+    }
+    return;
+  }
+  if(S.botGame.active && !S.v){
+    const bg = S.botGame;
+    if(bg.waitingBot || bg.pendingWarn) return;
+    if(S.idx < S.moves.length){
+      setMsg("🤖 Bot o'yinini davom ettirish uchun oxirgi yurishga (⏭) o'ting.", true);
+      return;
+    }
+    const ch = new Chess(S.fens[S.idx]);
+    if(ch.turn() !== bg.userColor) return;
+    const m = ch.move({from, to, promotion:promo});
+    if(!m) return;
+    const prevIdx = S.idx;
+    S.fens.push(ch.fen());
+    S.moves.push({
+      san:m.san, from:m.from, to:m.to, uci:m.from+m.to+(m.promotion||""),
+      color:m.color, flags:m.flags, piece:m.piece, captured:m.captured, promotion:m.promotion
+    });
+    S.evals.push(null);
+    S.idx = S.moves.length;
+    S.sel = null; S.warnMsg = ""; bg.hintLevel = 0; bg.lastFeedback = ""; bg.lastType = "";
+    computeInfo();
+    renderAll(true);
+    processBotTurnEval(prevIdx);
     return;
   }
   if(!S.v && S.idx < S.moves.length && S.moves[S.idx].uci === uci){
@@ -2295,12 +2930,13 @@ function nextAnalysisIndex(){
 
 /* ---------- 2 ta jonli rejim: Live kuzatuv va Erkin jonli taxta ---------- */
 function updateModeButtons(){
-  const w = $("bWatch"), f = $("bFree");
+  const w = $("bWatch"), f = $("bFree"), bt = $("bBot");
   if(w){
     w.className = S.watching ? "watching" : "";
     w.innerHTML = S.watching ? '<span class="live-dot"></span>Kuzatilmoqda (to\'xtatish)' : '📡 Live kuzatuv';
   }
   if(f) f.className = S.freeMode ? "active-mode" : "";
+  if(bt) bt.className = S.botGame.active ? "active-mode" : "";
 }
 function stopWatch(){
   if(S.watchTimer){ clearInterval(S.watchTimer); S.watchTimer = null; }
@@ -2360,6 +2996,7 @@ updateModeButtons();
 function startFreeBoard(){
   stopAutoDemo();
   clearPracticeTimer();
+  clearBotTimer();
   closePromoModal();
   exitVar(true);
   S.run++;
@@ -2368,6 +3005,10 @@ function startFreeBoard(){
   if(S.engine2) S.engine2.stop();
   S.lesson = null;
   S.practice.active = false;
+  S.errTrainer.active = false;
+  S.botGame.active = false;
+  S.botGame.pendingWarn = null;
+  S.botGame.waitingBot = false;
   S.freeMode = true;
   S.game = {
     white:{username:"Oq (Jonli taxta)", rating:"", result:""},
@@ -2476,9 +3117,14 @@ async function analyzeLoadedPositions(run, depth, doneText, cacheOnDone){
 
 async function analyzeGame(g){
   clearPracticeTimer();
+  clearBotTimer();
   S.freeMode = false;
   S.lesson = null;
   S.practice.active = false;
+  S.errTrainer.active = false;
+  S.botGame.active = false;
+  S.botGame.pendingWarn = null;
+  S.botGame.waitingBot = false;
   S.freeRun++;
 updateModeButtons();
   const run = ++S.run;
@@ -2747,11 +3393,16 @@ async function loadLesson(id, practiceMode){
   if(!les) return;
   stopAutoDemo();
   clearPracticeTimer();
+  clearBotTimer();
   closePromoModal();
   exitVar(true);
   const run = ++S.run;
   if(S.engine) S.engine.stop();
   S.freeMode = false;
+  S.errTrainer.active = false;
+  S.botGame.active = false;
+  S.botGame.pendingWarn = null;
+  S.botGame.waitingBot = false;
   S.freeRun++;
   if(S.engine2) S.engine2.stop();
   await S.busy;
@@ -2844,6 +3495,7 @@ function downloadBook(id){
 $("go").onclick = start;
 $("bWatch").onclick = toggleWatch;
 $("bFree").onclick = startFreeBoard;
+$("bBot").onclick = () => startBotGame();
 $("bLearn").onclick = () => openLearn();
 $("learnClose").onclick = closeLearn;
 $("tabLessons").onclick = () => { S.learnTab = "lessons"; S.openBook = null; renderLearnModal(); };
@@ -2887,6 +3539,7 @@ $("bPrevErr").onclick = () => gotoNextMistake(-1);
 $("bNextErr").onclick = () => gotoNextMistake(1);
 $("fltAll").onclick = () => { S.onlyErrors = false; renderMoves(true); };
 $("fltErr").onclick = () => { S.onlyErrors = true; renderMoves(true); };
+$("bTrainErr").onclick = () => { if(S.errTrainer.active) stopErrorTrainer(); else startErrorTrainer(); };
 $("moves").addEventListener("click", e => {
   if(isPracticeLocked()) return;
   const b = e.target.closest("button[data-i]"); if(b) goto(+b.dataset.i);
@@ -2911,6 +3564,29 @@ $("moveInfo").addEventListener("click", e => {
     if(S.v){ S.v.cursor = 1; renderAll(false); ensureVarEval(); startAutoDemo(); }
   }
   else if(act === "freestart" || act === "freereset") startFreeBoard();
+  else if(act === "trainthis"){
+    const ply = S.idx > 0 ? S.idx - 1 : null;
+    startErrorTrainer(ply);
+  }
+  else if(act === "errhint") giveErrTrainerHint();
+  else if(act === "errreveal") revealErrTrainerMove();
+  else if(act === "errprev") loadErrTrainerItem(S.errTrainer.cur - 1);
+  else if(act === "errnext") loadErrTrainerItem(S.errTrainer.cur + 1);
+  else if(act === "errstop") stopErrorTrainer();
+  else if(act === "playbest_et"){
+    const it = S.errTrainer.items[S.errTrainer.cur];
+    if(it){
+      S.errTrainer.active = false;
+      startDemoLine(it.plyIdx, it.plyIdx, it.pv, "best", "To'g'ri yurish davomi");
+    }
+  }
+  else if(act === "botelo") startBotGame({ elo: +b.dataset.elo || 1200 });
+  else if(act === "botcolor") startBotGame({ userColor: b.dataset.col || "w" });
+  else if(act === "botcoach"){ S.botGame.coachWarn = !S.botGame.coachWarn; renderMoveInfo(); }
+  else if(act === "bothint") giveBotHint();
+  else if(act === "bottakeback") botTakeback();
+  else if(act === "botignorewarn") botContinueAfterWarn();
+  else if(act === "botrestart") startBotGame();
   else if(act === "freeply"){
     const u = b.dataset.uci;
     if(u && u.length >= 4) applyUserMove(u.slice(0,2), u.slice(2,4), u[4]);

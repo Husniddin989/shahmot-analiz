@@ -595,6 +595,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual(freeArrows1.filter(a => a.kind === "alt").length, 2, "Free mode shows #2/#3 arrows after user move");
   const freeInfo1 = ctx.renderMoveInfo();
   assert(freeInfo1.includes("Qora navbati — oldindan") && freeInfo1.includes("c7c5"), "Advance black candidate variations rendered after white move");
+  assert(freeInfo1.includes("exp-card cct") && freeInfo1.includes("Shoh · Olish · Tahdid"), "CCT checklist rendered inside freeMode");
 
   // Preview demo variation and return cleanly to freeMode at S.idx === 1
   ctx.startDemoLine(1, 1, S.evals[1].lines[1].pv, "best", "2-variant namoyishi");
@@ -602,10 +603,78 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ctx.exitVar();
   assert(S.v === null && S.freeMode === true && S.idx === 1, "exiting demo returns cleanly to freeMode");
 
+  // CCT standalone tactical verification (Scholar's mate threat pos: Qxf7# + safe check + capture)
+  const cctRes = ctx.analyzeCCT(mateFen);
+  assert(cctRes && cctRes.checks.some(x => x.san === "Qxf7#") && cctRes.captures.some(x => x.san === "Bxf7+"), "CCT detects checkmate and tactical captures");
+
+  // 1) Personal Error Trainer check on analyzed game mistakes
+  const errG = ctx.parseGame({ pgn: samplePgn });
+  S.freeMode = false;
+  S.game = { white: { username: "WhitePlayer", rating: 1500 }, black: { username: "BlackPlayer", rating: 1500 } };
+  S.user = "BlackPlayer";
+  S.fens = errG.fens; S.moves = errG.moves;
+  S.evals = [
+    { cpW: 25, mate: null, best: "e2e4", pv: ["e2e4"] },
+    { cpW: 25, mate: null, best: "e7e5", pv: ["e7e5"] },
+    { cpW: 30, mate: null, best: "g1f3", pv: ["g1f3"] },
+    { cpW: 30, mate: null, best: "b8c6", pv: ["b8c6"] },
+    { cpW: 35, mate: null, best: "f1c4", pv: ["f1c4"] },
+    { cpW: 35, mate: null, best: "g8f6", pv: ["g8f6", "d2d3"] },
+    { cpW: 280, mate: null, best: "f3d4", pv: ["f3d4"] },
+    { cpW: 260, mate: null, best: "d2d3", pv: ["d2d3"] },
+    { cpW: 260, mate: null, best: "d2d3", pv: ["d2d3"] }
+  ];
+  ctx.computeInfo();
+  ctx.renderMoves(false);
+  assert(!getEl("bTrainErr").disabled, "Error trainer button enabled when mistakes exist");
+  ctx.startErrorTrainer();
+  assert(S.errTrainer.active && S.errTrainer.items.length === 1 && S.idx === 5 && S.flipped === true);
+  // Repeating the game blunder must fail with specific message
+  ctx.applyUserMove("c6", "d4");
+  assert(S.errTrainer.mistakes === 1 && S.errTrainer.doneItem === false && S.errTrainer.feedback.includes("o'yinda qilgan xato"));
+  // Hints + solve
+  ctx.giveErrTrainerHint();
+  assert(S.errTrainer.hintLevel === 1 && getEl("board").innerHTML.includes("hint-sq"));
+  ctx.giveErrTrainerHint();
+  assert(S.errTrainer.hintLevel === 2 && ctx.getBoardArrows().some(a => a.kind === "next"));
+  ctx.applyUserMove("g8", "f6");
+  assert(S.errTrainer.solved === 1 && S.errTrainer.doneItem === true && getEl("moveInfo").innerHTML.includes("playbest_et"));
+  ctx.stopErrorTrainer();
+  assert(!S.errTrainer.active);
+
+  // 2) Bot Training Game + Coach Guard takeback & reply check
+  S.engine = {
+    stop: () => {},
+    analyse: async fen => {
+      if(fen.split(" ")[1] === "b"){
+        if(fen.includes("6P1/")) return { type: "cp", val: 360, best: "d7d5", pv: ["d7d5"], lines: [{ type: "cp", val: 360, pv: ["d7d5"] }] };
+        return blackMpv3Res;
+      }
+      return mpv3Res;
+    }
+  };
+  ctx.startBotGame({ elo: 1200, userColor: "w", coachWarn: true });
+  await sleep(25);
+  await S.busy;
+  assert(S.botGame.active && S.evals[0] && getEl("moveInfo").innerHTML.includes("Murabbiy himoyasi: Yoqiq"));
+  ctx.applyUserMove("g2", "g4");
+  await sleep(30);
+  await S.busy;
+  assert(S.botGame.pendingWarn && S.botGame.pendingWarn.plyIdx === 0, "Coach Guard intercepts blunder with warning");
+  assert(getEl("moveInfo").innerHTML.includes("bottakeback") && ctx.getBoardArrows().some(a => a.kind === "bad"));
+  ctx.botTakeback();
+  assert(!S.botGame.pendingWarn && S.moves.length === 0 && S.idx === 0, "Takeback restores position before blunder");
+  ctx.applyUserMove("e2", "e4");
+  await sleep(360);
+  await S.busy;
+  assert(S.moves.length === 2 && !S.botGame.waitingBot, "Bot replies automatically after sound move");
+
   // Clean up
+  S.botGame.active = false;
   S.engine = null;
   ctx.stopAutoDemo();
   ctx.clearPracticeTimer();
+  ctx.clearBotTimer();
   ctx.stopWatch();
   console.log("ALL CHECKS PASSED ✓ (sf-src length=" + sfMatch[1].length + ", IDs=" + refIds.length + ", lessons=" + LESSONS.length + ", books=" + BOOKS.length + ", practiceEvalCalls=" + engineEvalCount + ")");
 })().catch(err => {
