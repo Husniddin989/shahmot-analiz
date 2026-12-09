@@ -139,7 +139,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .legend:empty{display:none}
 .leg-item{display:inline-flex;align-items:center;gap:5px}
 .leg-sw{width:16px;height:4px;border-radius:2px;display:inline-block}
-.leg-sw.best{background:var(--best)}.leg-sw.bad{background:var(--blun)}.leg-sw.threat{border-top:3px dashed var(--threat);height:0;background:transparent}.leg-sw.next{border-top:3px dashed #60a5fa;height:0;background:transparent}
+.leg-sw.best{background:var(--best)}.leg-sw.bad{background:var(--blun)}.leg-sw.threat{border-top:3px dashed var(--threat);height:0;background:transparent}.leg-sw.next{border-top:3px dashed #60a5fa;height:0;background:transparent}.leg-sw.alt{border-top:3px dashed #38bdf8;height:0;background:transparent}
 .controls{display:flex;gap:6px;margin:8px 0 0 30px;flex-wrap:wrap;align-items:center;width:var(--bw);max-width:calc(100% - 30px)}
 .controls button,.controls select{min-width:36px;font-size:12.5px;padding:6px 8px}
 .controls button.err-nav{border-color:rgba(232,137,43,.45);color:#ffd29d}
@@ -157,6 +157,17 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
 .exp-card.great{border-left-color:var(--great);background:rgba(91,140,255,.12)}
 .exp-card.best{border-left-color:var(--best);background:rgba(129,182,76,.11)}
 .exp-card.lesson{border-left-color:#f0b93b;background:rgba(240,185,59,.11)}
+.exp-card.cand{border-left-color:#38bdf8;background:rgba(56,189,248,.1)}
+.cand-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.cand-item{background:rgba(20,19,17,.65);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.cand-item.top{border-color:rgba(129,182,76,.45);background:rgba(129,182,76,.08)}
+.cand-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.cand-rank{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11.5px;font-weight:700;background:#38bdf8;color:#062230}
+.cand-item.top .cand-rank{background:var(--best);color:#101808}
+.cand-eval{font-weight:700;font-size:12.5px;color:var(--text);background:#2a2723;padding:1px 7px;border-radius:6px}
+.cand-desc{font-size:12.5px;color:var(--muted);margin-top:3px}
+.cand-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cand-actions button{font-size:12px;padding:4px 9px;border-radius:5px}
 .move-pill-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .move-pill{background:#2d2a26;border:1px solid #413d38;border-radius:5px;padding:3px 7px;font-size:12.5px;line-height:1.35;color:#e5e3df}
 .move-pill.b{background:#22201d;color:#d0cec9}
@@ -669,7 +680,7 @@ class Engine {
     }
     if(!ok) throw new Error("Stockfish 19 ishga tushmadi: " + (errs.filter(Boolean).join(" | ") || "noma'lum xato"));
     await this.cmdWait("isready","readyok");
-    this.send("setoption name MultiPV value 2");
+    this.send("setoption name MultiPV value 3");
     this.send("ucinewgame");
     await this.cmdWait("isready","readyok");
   }
@@ -708,9 +719,20 @@ class Engine {
           const bm = l.split(" ")[1];
           const p1 = byPv[1] || {type:"cp", val:0, pv:[]};
           const p2 = byPv[2] || null;
+          const seen = new Set();
+          const lines = [];
+          [1, 2, 3].forEach(k => {
+            const entry = byPv[k];
+            const u = entry && entry.pv && entry.pv[0];
+            if(entry && u && !seen.has(u)){
+              seen.add(u);
+              lines.push({type:entry.type, val:entry.val, pv:entry.pv});
+            }
+          });
           res(Object.assign({type:"cp", val:0, pv:[]}, p1, {
             best: (bm && bm !== "(none)") ? bm : null,
-            alt: p2 ? {type:p2.type, val:p2.val, move:p2.pv[0] || null} : null
+            alt: p2 ? {type:p2.type, val:p2.val, move:p2.pv[0] || null, pv:p2.pv} : null,
+            lines
           }));
         }
       };
@@ -900,8 +922,8 @@ function parseGame(g){
 async function evalPos(fen, depth, eng){
   eng = eng || S.engine;
   const c = new Chess(fen), turn = c.turn();
-  if(c.in_checkmate()) return {cpW: turn === "w" ? -10000 : 10000, cpW2:null, mate:0, best:null, pv:[]};
-  if(c.game_over()) return {cpW:0, cpW2:null, mate:null, best:null, pv:[]};
+  if(c.in_checkmate()) return {cpW: turn === "w" ? -10000 : 10000, cpW2:null, mate:0, best:null, pv:[], lines:[]};
+  if(c.game_over()) return {cpW:0, cpW2:null, mate:null, best:null, pv:[], lines:[]};
   const r = await eng.analyse(fen, depth);
   const toCpW = o => {
     const v = o.type === "mate" ? Math.sign(o.val) * (10000 - Math.abs(o.val) * 10) : o.val;
@@ -909,7 +931,32 @@ async function evalPos(fen, depth, eng){
   };
   let mate = r.type === "mate" ? r.val : null;
   if(turn === "b" && mate != null) mate = -mate;
-  return {cpW:toCpW(r), cpW2: r.alt ? toCpW(r.alt) : null, mate, best:r.best, pv:r.pv || []};
+  const rawLines = (r.lines && r.lines.length)
+    ? r.lines
+    : ((r.pv && r.pv.length) ? [{type:r.type || "cp", val:r.val || 0, pv:r.pv}].concat(r.alt && r.alt.move ? [{type:r.alt.type || "cp", val:r.alt.val || 0, pv:r.alt.pv || [r.alt.move]}] : []) : []);
+  const seenUci = new Set();
+  const lines = [];
+  rawLines.forEach(ln => {
+    const u = ln && ln.pv && ln.pv[0];
+    if(!u || seenUci.has(u)) return;
+    seenUci.add(u);
+    lines.push({
+      rank: lines.length + 1,
+      uci: u,
+      pv: ln.pv,
+      cpW: toCpW(ln),
+      mate: ln.type === "mate" ? (turn === "b" ? -ln.val : ln.val) : null
+    });
+  });
+  return {cpW:toCpW(r), cpW2: r.alt ? toCpW(r.alt) : null, mate, best:r.best, pv:r.pv || [], lines};
+}
+function getCandidateLines(ev){
+  if(!ev) return [];
+  if(Array.isArray(ev.lines) && ev.lines.length) return ev.lines;
+  const out = [];
+  const pv1 = (ev.pv && ev.pv.length) ? ev.pv : (ev.best ? [ev.best] : []);
+  if(pv1.length) out.push({rank:1, uci:pv1[0], pv:pv1, cpW:ev.cpW, mate:ev.mate});
+  return out;
 }
 
 function flipFenTurn(fen){
@@ -1141,6 +1188,31 @@ function getBoardArrows(){
     }
     return arrows;
   }
+  if(S.freeMode){
+    const curEv = S.evals[S.idx];
+    const cands = getCandidateLines(curEv);
+    const seenEdge = new Set();
+    if(cands.length){
+      const u1 = cands[0].uci;
+      seenEdge.add(u1.slice(0,4));
+      arrows.push({from:u1.slice(0,2), to:u1.slice(2,4), kind:"best"});
+      cands.slice(1, 3).forEach(ln => {
+        const edge = ln.uci.slice(0,4);
+        if(!seenEdge.has(edge)){
+          seenEdge.add(edge);
+          arrows.push({from:ln.uci.slice(0,2), to:ln.uci.slice(2,4), kind:"alt"});
+        }
+      });
+    }
+    if(S.idx > 0){
+      const i = S.idx - 1, m = S.moves[i], inf = S.info[i];
+      const isBad = inf && inf.loss >= 8;
+      if(isBad && !seenEdge.has(m.from + m.to)){
+        arrows.push({from:m.from, to:m.to, kind:"bad", cls:inf.cls});
+      }
+    }
+    return arrows;
+  }
   if(S.idx === 0) return arrows;
   const i = S.idx - 1, m = S.moves[i], e0 = S.evals[i], e1 = S.evals[i+1], inf = S.info[i];
   const isBad = inf && inf.loss >= 8;
@@ -1161,7 +1233,7 @@ function sqXY(name){
 }
 function arrowSvg(arrows){
   if(!arrows.length) return "";
-  const colors = {best:"#4caf50", blun:"#d9443b", mist:"#e8892b", inacc:"#e6c229", threat:"#a855f7", next:"#60a5fa"};
+  const colors = {best:"#4caf50", alt:"#38bdf8", blun:"#d9443b", mist:"#e8892b", inacc:"#e6c229", threat:"#a855f7", next:"#60a5fa"};
   const defs = [], lines = [];
   arrows.forEach((a, idx) => {
     const col = a.kind === "bad" ? (colors[a.cls] || "#d9443b") : colors[a.kind];
@@ -1172,9 +1244,9 @@ function arrowSvg(arrows){
     const sx = len > 0.6 ? x1 + dx/len*.12 : x1;
     const sy = len > 0.6 ? y1 + dy/len*.12 : y1;
     const ex = x2 - dx/len*.28, ey = y2 - dy/len*.28;
-    const dash = (a.kind === "threat" || a.kind === "next") ? `stroke-dasharray=".22 .14"` : "";
-    const op = a.kind === "bad" ? ".78" : ".88";
-    const sw = a.kind === "best" ? ".18" : ".15";
+    const dash = (a.kind === "threat" || a.kind === "next" || a.kind === "alt") ? `stroke-dasharray=".22 .14"` : "";
+    const op = a.kind === "bad" ? ".78" : (a.kind === "alt" ? ".76" : ".88");
+    const sw = a.kind === "best" ? ".18" : (a.kind === "alt" ? ".13" : ".15");
     lines.push(`<line x1="${sx.toFixed(3)}" y1="${sy.toFixed(3)}" x2="${ex.toFixed(3)}" y2="${ey.toFixed(3)}" stroke="${col}" stroke-opacity="${op}" stroke-width="${sw}" stroke-linecap="round" ${dash} marker-end="url(#${mid})"/>`);
   });
   return `<svg class="arrows" viewBox="0 0 8 8"><defs>${defs.join("")}</defs>${lines.join("")}</svg>`;
@@ -1185,6 +1257,7 @@ function renderLegend(arrows){
   const has = k => arrows.some(a => a.kind === k);
   const items = [];
   if(has("best")) items.push(`<span class="leg-item"><i class="leg-sw best"></i>Eng yaxshi yurish</span>`);
+  if(has("alt")) items.push(`<span class="leg-item"><i class="leg-sw alt"></i>Muqobil variant (oldindan)</span>`);
   if(has("bad")) items.push(`<span class="leg-item"><i class="leg-sw bad"></i>Xato yurish (o'yinda)</span>`);
   if(has("threat")) items.push(`<span class="leg-item"><i class="leg-sw threat"></i>Raqibning jazolovchi javobi</span>`);
   if(has("next")) items.push(`<span class="leg-item"><i class="leg-sw next"></i>Keyingi qadam (namoyish)</span>`);
@@ -1390,6 +1463,34 @@ function tagHtml(inf){
   return `<span class="tag t-${c.css}">${c.label}${c.sym ? " " + c.sym : ""}</span>`;
 }
 
+function freeCandidatesHtml(fen, e){
+  if(!S.freeMode || S.v || !fen) return "";
+  let ch;
+  try{ ch = new Chess(fen); }catch(_){ return ""; }
+  if(ch.game_over()) return "";
+  const turn = ch.turn() === "w" ? "Oq" : "Qora";
+  if(!e){
+    return `<div class="exp-card cand"><h3>🔮 Keyingi yurish variantlari (${turn} uchun)</h3><p class="muted">⏳ Stockfish eng kuchli variantlarni oldindan hisoblamoqda…</p></div>`;
+  }
+  const cands = getCandidateLines(e);
+  if(!cands.length) return "";
+  const items = cands.slice(0, 3).map((ln, k) => {
+    const san = uciToSan(fen, ln.uci);
+    const desc = describeMoveUz(fen, ln.uci);
+    const pills = stepsToPills(fen, ln.pv, 6);
+    const rankLbl = k === 0 ? "★ 1-variant (eng kuchli)" : `${k + 1}-variant`;
+    const evStr = fmtEval(ln);
+    return `<div class="cand-item${k === 0 ? " top" : ""}">` +
+      `<div class="cand-head"><span><span class="cand-rank">${rankLbl}</span> <b>${esc(uzSanCompact(san))}</b></span><span class="cand-eval">${esc(evStr)}</span></div>` +
+      (desc ? `<div class="cand-desc">${esc(desc)}</div>` : "") +
+      pills +
+      `<div class="cand-actions">` +
+      `<button data-act="freeply" data-uci="${esc(ln.uci)}" class="${k === 0 ? "primary" : ""}">▶ Shu yurishni qilish (${esc(uzSanCompact(san))})</button>` +
+      (ln.pv.length > 1 ? `<button data-act="freedemo" data-lidx="${k}">👁 Davomini taxtada ko'rish (${ln.pv.length} qadam)</button>` : "") +
+      `</div></div>`;
+  }).join("");
+  return `<div class="exp-card cand"><h3>🔮 Keyingi yurish variantlari (${turn} navbati — oldindan)</h3><div class="cand-list">${items}</div></div>`;
+}
 function freeControlsHtml(e){
   if(!S.freeMode || S.v) return "";
   return `<div class="btns">` +
@@ -1484,7 +1585,7 @@ function renderMoveInfo(){
       box.innerHTML = `<div class="big">${esc(ttl)}</div><div class="eval-row">Baho: <b style="color:var(--text)">${fmtEval(e)}</b></div>` +
         lesHtml +
         `<div class="exp-card what"><h3>📌 Boshlash uchun</h3><p>${sub}</p></div>` +
-        freeControlsHtml(e) + NOTE;
+        freeCandidatesHtml(S.fens[0], e) + freeControlsHtml(e) + NOTE;
       return box.innerHTML;
     }
     const i = S.idx - 1, m = S.moves[i], inf = S.info[i], e0 = S.evals[i];
@@ -1527,7 +1628,7 @@ function renderMoveInfo(){
              `<div><button class="act-btn best" data-act="playbest">▶ Engine variantini taxtada ko'rish</button></div></div>`;
       }
     }
-    return (box.innerHTML = h + freeControlsHtml(e) + NOTE);
+    return (box.innerHTML = h + freeCandidatesHtml(S.fens[S.idx], e) + freeControlsHtml(e) + NOTE);
   });
 }
 
@@ -2810,6 +2911,16 @@ $("moveInfo").addEventListener("click", e => {
     if(S.v){ S.v.cursor = 1; renderAll(false); ensureVarEval(); startAutoDemo(); }
   }
   else if(act === "freestart" || act === "freereset") startFreeBoard();
+  else if(act === "freeply"){
+    const u = b.dataset.uci;
+    if(u && u.length >= 4) applyUserMove(u.slice(0,2), u.slice(2,4), u[4]);
+  }
+  else if(act === "freedemo"){
+    const ev = S.evals[S.idx], cands = getCandidateLines(ev), ln = cands[+b.dataset.lidx || 0];
+    if(ln && ln.pv && ln.pv.length){
+      startDemoLine(S.idx, S.idx, ln.pv, "best", `${ln.rank || 1}-variant namoyishi`);
+    }
+  }
   else if(act === "freengine"){
     const ev = S.evals[S.idx];
     if(ev && ev.best) applyUserMove(ev.best.slice(0,2), ev.best.slice(2,4), ev.best[4]);

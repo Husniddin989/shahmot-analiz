@@ -544,10 +544,63 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const apkEng = new EngineCls();
   await apkEng.init();
   assert(apkWorkerMsgs.some(x => x.msg && x.msg.__wasm && x.transferCount === 1), "Worker receives transferable __wasm buffer");
-  assert(apkWorkerMsgs.some(x => x.msg === "setoption name MultiPV value 2"), "MultiPV 2 sent on APK init");
+  assert(apkWorkerMsgs.some(x => x.msg === "setoption name MultiPV value 3"), "MultiPV 3 sent on APK init");
   delete ctx.AndroidAssets;
   EngineCls._wasmPromise = null;
   ctx.Worker = OrigWorker;
+
+  // MultiPV 3 & Erkin jonli taxta advance candidate variations check
+  const mpv3Eng = new EngineCls();
+  mpv3Eng._bindWorker({ postMessage: () => {} });
+  const mpv3Promise = mpv3Eng.analyse(new ctx.Chess().fen(), 12);
+  mpv3Eng.worker.onmessage({ data: "info depth 12 multipv 1 score cp 35 pv e2e4 e7e5 g1f3" });
+  mpv3Eng.worker.onmessage({ data: "info depth 12 multipv 2 score cp 30 pv d2d4 d7d5 c2c4" });
+  mpv3Eng.worker.onmessage({ data: "info depth 12 multipv 3 score cp 22 pv g1f3 d7d5" });
+  mpv3Eng.worker.onmessage({ data: "bestmove e2e4 ponder e7e5" });
+  const mpv3Res = await mpv3Promise;
+  assert.strictEqual(mpv3Res.lines.length, 3, "MultiPV 3 parses 3 candidate lines");
+  assert.strictEqual(mpv3Res.lines[1].pv[0], "d2d4");
+  assert.strictEqual(mpv3Res.lines[2].pv[0], "g1f3");
+
+  const blackMpv3Res = {
+    type: "cp", val: -32, best: "e7e5", pv: ["e7e5", "g1f3", "b8c6"],
+    alt: { type: "cp", val: -20, move: "c7c5", pv: ["c7c5", "g1f3", "d7d6"] },
+    lines: [
+      { type: "cp", val: -32, pv: ["e7e5", "g1f3", "b8c6"] },
+      { type: "cp", val: -20, pv: ["c7c5", "g1f3", "d7d6"] },
+      { type: "cp", val: -15, pv: ["e7e6", "d2d4", "d7d5"] }
+    ]
+  };
+  S.engine = {
+    stop: () => {},
+    analyse: async fen => (fen.split(" ")[1] === "b" ? blackMpv3Res : mpv3Res)
+  };
+  ctx.startFreeBoard();
+  await sleep(20);
+  await S.busy;
+  const freeEv0 = S.evals[0];
+  assert(freeEv0 && freeEv0.lines.length === 3, "evalPos populates 3 normalized candidate lines in freeMode");
+  const freeArrows0 = ctx.getBoardArrows();
+  assert.strictEqual(freeArrows0.filter(a => a.kind === "best").length, 1, "Free mode shows #1 best arrow in advance");
+  assert.strictEqual(freeArrows0.filter(a => a.kind === "alt").length, 2, "Free mode shows #2 and #3 alt arrows in advance");
+  const freeInfo0 = ctx.renderMoveInfo();
+  assert(freeInfo0.includes("exp-card cand") && freeInfo0.includes("Keyingi yurish variantlari"), "Advance candidate variation card rendered at start");
+  assert(freeInfo0.includes('data-act="freeply"') && freeInfo0.includes('data-act="freedemo"'), "Candidate quick-play and demo buttons rendered");
+
+  ctx.applyUserMove("e2", "e4");
+  await sleep(20);
+  await S.busy;
+  const freeArrows1 = ctx.getBoardArrows();
+  assert(freeArrows1.some(a => a.kind === "best" && a.from === "e7" && a.to === "e5"), "Free mode shows #1 arrow after user move");
+  assert.strictEqual(freeArrows1.filter(a => a.kind === "alt").length, 2, "Free mode shows #2/#3 arrows after user move");
+  const freeInfo1 = ctx.renderMoveInfo();
+  assert(freeInfo1.includes("Qora navbati — oldindan") && freeInfo1.includes("c7c5"), "Advance black candidate variations rendered after white move");
+
+  // Preview demo variation and return cleanly to freeMode at S.idx === 1
+  ctx.startDemoLine(1, 1, S.evals[1].lines[1].pv, "best", "2-variant namoyishi");
+  assert(S.v && S.v.moves.length === 3 && S.v.base === 1);
+  ctx.exitVar();
+  assert(S.v === null && S.freeMode === true && S.idx === 1, "exiting demo returns cleanly to freeMode");
 
   // Clean up
   S.engine = null;
